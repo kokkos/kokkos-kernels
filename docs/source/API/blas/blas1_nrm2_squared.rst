@@ -57,8 +57,8 @@ Type Requirements
 - `RV` must be a Kokkos `View <https://kokkos.org/kokkos-core-wiki/API/core/view/view.html>`_ that satisfies
 
   - ``RV::rank == XMV::rank - 1``
-  - ``std::is_same_v<typename RV::value_type, typename RV::non_const_value_type> == true``
-  - ``std::is_same_v<typename RV::value_type, typename KokkosKernels::Details::InnerProductSpaceTraits<typename XMV::non_const_value_type>::mag_type> == true``
+  - ``!std::is_const_v<typename RV::value_type>``
+  - ``std::is_same_v<typename RV::value_type, typename KokkosKernels::Details::InnerProductSpaceTraits<typename XMV::non_const_value_type>::mag_type>``
 
 
 Example
@@ -66,6 +66,8 @@ Example
 
 .. literalinclude:: ../../../../example/docs/blas/KokkosBlas1_docs_nrm2_squared.cpp
   :language: c++
+  :linenos:
+  :lines: 4-
 
 output:
 

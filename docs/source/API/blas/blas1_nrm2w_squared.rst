@@ -72,6 +72,8 @@ Example
 
 .. literalinclude:: ../../../../example/docs/blas/KokkosBlas1_docs_nrm2w_squared.cpp
   :language: c++
+  :linenos:
+  :lines: 4-
 
 output:
 

@@ -72,6 +72,8 @@ Example
 
 .. literalinclude:: ../../../../example/docs/blas/KokkosBlas1_docs_nrm2w.cpp
   :language: c++
+  :linenos:
+  :lines: 4-
 
 output:
 
