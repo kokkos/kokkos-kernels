@@ -84,7 +84,7 @@ void nrminf(const execution_space& space, const RV& R, const XView& X,
                 "X is not a Kokkos::View.");
   static_assert(Kokkos::SpaceAccessibility<execution_space, typename XView::memory_space>::accessible,
                 "KokkosBlas::nrminf: X is not accessible from execution_space");
-  static_assert(std::is_same<typename RV::value_type, typename RV::non_const_value_type>::value,
+  static_assert(!std::is_const_v<typename RV::value_type>,
                 "KokkosBlas::nrminf: R is const.  "
                 "It must be nonconst, because it is an output argument "
                 "(we have to be able to write to its entries).");
@@ -94,7 +94,7 @@ void nrminf(const execution_space& space, const RV& R, const XView& X,
 
   using mag_type =
       typename KokkosKernels::Details::InnerProductSpaceTraits<typename XView::non_const_value_type>::mag_type;
-  static_assert(std::is_same<typename RV::value_type, mag_type>::value,
+  static_assert(std::is_same_v<typename RV::value_type, mag_type>,
                 "KokkosBlas::nrminf: R must have the magnitude type of"
                 "the xvectors value_type it is an output argument "
                 "(we have to be able to write to its entries).");
