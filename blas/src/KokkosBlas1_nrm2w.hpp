@@ -36,8 +36,8 @@ typename KokkosKernels::Details::InnerProductSpaceTraits<typename XView::non_con
       typename KokkosKernels::Details::InnerProductSpaceTraits<typename XView::non_const_value_type>::mag_type;
 
   using XView_Internal = Kokkos::View<typename XView::const_value_type*,
-                                        typename KokkosKernels::Impl::GetUnifiedLayout<XView>::array_layout,
-                                        execution_space, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;
+                                      typename KokkosKernels::Impl::GetUnifiedLayout<XView>::array_layout,
+                                      execution_space, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;
 
   using layout_t = typename XView_Internal::array_layout;
 
@@ -46,8 +46,8 @@ typename KokkosKernels::Details::InnerProductSpaceTraits<typename XView::non_con
 
   mag_type result;
   RVector_Internal R = RVector_Internal(&result, layout_t());
-  XView_Internal X = x;
-  XView_Internal W = w;
+  XView_Internal X   = x;
+  XView_Internal W   = w;
 
   Impl::Nrm2w<execution_space, RVector_Internal, XView_Internal>::nrm2w(space, R, X, W, true);
   space.fence();
@@ -126,12 +126,12 @@ void nrm2w(const execution_space& space, const RV& R, const XView& X, const XVie
 
   // Create unmanaged versions of the input Views.  RV and XView may be
   // rank 1 or rank 2.
-  using RV_Internal  = Kokkos::View<typename RV::non_const_data_type, UnifiedRVLayout, UnifiedRVDevice,
+  using RV_Internal    = Kokkos::View<typename RV::non_const_data_type, UnifiedRVLayout, UnifiedRVDevice,
                                    Kokkos::MemoryTraits<Kokkos::Unmanaged> >;
   using XView_Internal = Kokkos::View<typename XView::const_data_type, UnifiedXLayout, execution_space,
-                                    Kokkos::MemoryTraits<Kokkos::Unmanaged> >;
+                                      Kokkos::MemoryTraits<Kokkos::Unmanaged> >;
 
-  RV_Internal R_internal  = KokkosKernels::Impl::unificationCast<RV_Internal>(R);
+  RV_Internal R_internal    = KokkosKernels::Impl::unificationCast<RV_Internal>(R);
   XView_Internal X_internal = KokkosKernels::Impl::unificationCast<XView_Internal>(X);
   XView_Internal W_internal = KokkosKernels::Impl::unificationCast<XView_Internal>(W);
 
