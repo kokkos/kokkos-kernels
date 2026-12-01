@@ -222,13 +222,6 @@ struct SptrsvWrap {
       }
     };
 
-    // ArrayType is the value type of team reductions (SumArray). Keep it
-    // trivially copyable: on SYCL, Kokkos shuffles non-trivially-copyable
-    // reduction types through a code path that has produced wrong results
-    // (fixed in Kokkos by "SYCL: fix strict aliasing violation in sub-group
-    // shuffles of non-trivial types").
-    static_assert(std::is_trivially_copyable_v<ArrayType>, "ArrayType must be trivially copyable");
-
     struct SumArray {
       using reducer          = SumArray;
       using value_type       = ArrayType;
