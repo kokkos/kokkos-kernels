@@ -9,7 +9,7 @@
 //       backends unit-test
 
 #if !defined(TEST_CUDA_BATCHED_VECTORMATH_CPP) && !defined(TEST_HIP_BATCHED_VECTORMATH_CPP) && \
-    !defined(TEST_SYCL_BATCHED_VECTORMATH_CPP) && !defined(TEST_OPENAMPTARGET_BATCHED_VECTORMATH_CPP)
+    !defined(TEST_SYCL_BATCHED_VECTORMATH_CPP)
 
 #include "gtest/gtest.h"
 #include "Kokkos_Core.hpp"
