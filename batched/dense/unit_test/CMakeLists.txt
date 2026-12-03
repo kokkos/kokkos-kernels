@@ -34,22 +34,21 @@ endif()
 #                   #
 #####################
 
-# List of Test_Batched_*.hpp groups that have been split out of the
-# Test_Batched_Dense.hpp umbrella into their own translation units.  For each
-# entry <GROUP>:
+# List of Test_Batched_*.hpp groups that make up the batched_dla unit test.
+# Each group is compiled as its own translation unit so that `make -j` can
+# build them in parallel and no single TU becomes too large.  For each entry
+# <GROUP>:
 #   1. Test_Batched_<GROUP>.hpp must exist (its Real/Complex variants are
-#      auto-detected below), and its #include line(s) must have been removed
-#      from Test_Batched_Dense.hpp.
+#      auto-detected below).
 #   2. The per-backend shim .cpp files are auto-generated at configure time
 #      into ${CMAKE_CURRENT_BINARY_DIR}/generated_backends/.
 #   3. The group name is listed below in set(BATCHED_DLA_SPLIT_GROUPS ... <GROUP>).
 #
-# Every split .cpp file is added to the SAME executable as the corresponding
-# umbrella .cpp, so `ctest` behaviour is unchanged; the split simply lets
-# `make -j` compile the group in parallel with the umbrella TU.
+# Every generated .cpp is added to the same per-backend executable
+# (batched_dla_<backend>), so `ctest` sees a single test per backend.
 #
-# To split another group in the future: remove its includes from
-# Test_Batched_Dense.hpp and append its stem here.  No other changes needed.
+# To add a new test group: create Test_Batched_<GROUP>.hpp (plus optional
+# _Real/_Complex headers) and append its stem here.  No other changes needed.
 set(BATCHED_DLA_SPLIT_GROUPS
   SerialAxpy
   SerialTrsm
@@ -117,7 +116,7 @@ set(BATCHED_DLA_SPLIT_GROUPS
 
 # Generate one shim .cpp per (BACKEND, GROUP) into ${CMAKE_CURRENT_BINARY_DIR}
 # and return the list in OUT_VAR.  Each shim mimics the hand-written pattern
-# used by the umbrella backends/*.cpp files: an include guard, the backend
+# used by the backends/*_GEMM.cpp files: an include guard, the backend
 # header, and every existing Test_Batched_<GROUP>{,_Real,_Complex}.hpp header.
 function(kokkoskernels_batched_dla_split_sources BACKEND OUT_VAR)
   set(kkbdss_srcs "") # prefix vars with kkbdss to ensure unique
@@ -164,7 +163,7 @@ if(KOKKOS_ENABLE_CUDA)
   kokkoskernels_batched_dla_split_sources(Cuda kkbdss_split_srcs)
   kokkoskernels_add_unit_test(
     batched_dla_cuda
-    SOURCES ${TEST_MAIN} backends/Test_Cuda_Batched_Dense.cpp ${kkbdss_split_srcs}
+    SOURCES ${TEST_MAIN} ${kkbdss_split_srcs}
     COMPONENTS batched_dla)
 
   kokkoskernels_add_unit_test(
@@ -177,7 +176,7 @@ if(KOKKOS_ENABLE_HIP)
   kokkoskernels_batched_dla_split_sources(HIP kkbdss_split_srcs)
   kokkoskernels_add_unit_test(
     batched_dla_hip
-    SOURCES ${TEST_MAIN} backends/Test_HIP_Batched_Dense.cpp ${kkbdss_split_srcs}
+    SOURCES ${TEST_MAIN} ${kkbdss_split_srcs}
     COMPONENTS batched_dla)
 
   kokkoskernels_add_unit_test(
@@ -190,7 +189,7 @@ if(KOKKOS_ENABLE_SYCL)
   kokkoskernels_batched_dla_split_sources(SYCL kkbdss_split_srcs)
   kokkoskernels_add_unit_test(
     batched_dla_sycl
-    SOURCES ${TEST_MAIN} backends/Test_SYCL_Batched_Dense.cpp ${kkbdss_split_srcs}
+    SOURCES ${TEST_MAIN} ${kkbdss_split_srcs}
     COMPONENTS batched_dla)
 
   kokkoskernels_add_unit_test(
@@ -210,7 +209,7 @@ if(KOKKOS_ENABLE_SERIAL)
   kokkoskernels_batched_dla_split_sources(Serial kkbdss_split_srcs)
   kokkoskernels_add_unit_test(
     batched_dla_serial
-    SOURCES ${TEST_MAIN} backends/Test_Serial_Batched_Dense.cpp ${kkbdss_split_srcs}
+    SOURCES ${TEST_MAIN} ${kkbdss_split_srcs}
     COMPONENTS batched_dla)
 
   kokkoskernels_add_unit_test(
@@ -223,7 +222,7 @@ if(KOKKOS_ENABLE_OPENMP)
   kokkoskernels_batched_dla_split_sources(OpenMP kkbdss_split_srcs)
   kokkoskernels_add_unit_test(
     batched_dla_openmp
-    SOURCES ${TEST_MAIN} backends/Test_OpenMP_Batched_Dense.cpp ${kkbdss_split_srcs}
+    SOURCES ${TEST_MAIN} ${kkbdss_split_srcs}
     COMPONENTS batched_dla)
 
   kokkoskernels_add_unit_test(
@@ -236,7 +235,7 @@ if(KOKKOS_ENABLE_THREADS)
   kokkoskernels_batched_dla_split_sources(Threads kkbdss_split_srcs)
   kokkoskernels_add_unit_test(
     batched_dla_threads
-    SOURCES ${TEST_MAIN} backends/Test_Threads_Batched_Dense.cpp ${kkbdss_split_srcs}
+    SOURCES ${TEST_MAIN} ${kkbdss_split_srcs}
     COMPONENTS batched_dla)
 
   kokkoskernels_add_unit_test(
