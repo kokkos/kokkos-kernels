@@ -59,6 +59,7 @@ pygments_dark_style = "monokai"
 # a list of builtin themes.
 #
 html_theme = 'furo'
+html_logo = 'http://kokkos.org/download/logos/kokkos.svg'
 
 html_theme_options = {
    #"announcement": "Upcoming Event: KUG returns to Chicago March 19-20, 2026. <a href='https://kokkos.org/blog/kug-2026-program-announced/'>Register now!</a>",
