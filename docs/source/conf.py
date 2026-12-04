@@ -61,7 +61,7 @@ pygments_dark_style = "monokai"
 html_theme = 'furo'
 
 html_theme_options = {
-   #"announcement": "Upcoming Event: KUG returns to Chicago March 19-20, 2026. <a href='https://kokkos.org/blog/kug-2026-program-announced/'>Register now!</a>",
+    "announcement": "Kokkos User Group 2027 (Montr&eacute;al, April 15&ndash;16): <a href='https://kokkos.org/community/events/2027-04-14-kokkos-user-group-meeting/'>submit your talk</a> by January 17!",
 }
 
 # Add any paths that contain custom static files (such as style sheets) here,
