@@ -17,5 +17,6 @@
 #include <Test_Common_LowerBound.hpp>
 #include <Test_Common_UpperBound.hpp>
 #include <Test_Common_traits.hpp>
+#include <Test_Common_TestUtils.hpp>
 
 #endif  // TEST_COMMON_HPP
