@@ -146,3 +146,9 @@
     font-style: italic;
     color: olive;
 }
+
+.sidebar-logo {
+  max-height: 5rem;
+  width: auto;
+  margin: 0;
+}
