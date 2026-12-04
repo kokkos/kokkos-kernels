@@ -73,6 +73,7 @@ struct Functor_BatchedTeamGemm {
 
 template <typename DeviceType, typename ViewType, typename AlgoTagType>
 struct Functor_BatchedTeamLU {
+  using execution_space = typename DeviceType::execution_space;
   ViewType _a;
 
   KOKKOS_INLINE_FUNCTION
@@ -99,7 +100,7 @@ struct Functor_BatchedTeamLU {
     Kokkos::Profiling::pushRegion(name.c_str());
 
     const int league_size = _a.extent(0);
-    Kokkos::TeamPolicy<DeviceType> policy(league_size, Kokkos::AUTO);
+    Kokkos::TeamPolicy<execution_space> policy(league_size, Kokkos::AUTO);
     Kokkos::parallel_for((name + "::LUFunctor").c_str(), policy, *this);
     Kokkos::Profiling::popRegion();
   }
@@ -107,6 +108,7 @@ struct Functor_BatchedTeamLU {
 
 template <typename DeviceType, typename AViewType, typename WViewType, typename AlgoTagType>
 struct Functor_TestBatchedTeamInverseLU {
+  using execution_space = typename DeviceType::execution_space;
   AViewType _a;
   WViewType _w;
 
@@ -130,7 +132,7 @@ struct Functor_TestBatchedTeamInverseLU {
     Kokkos::Profiling::pushRegion(name.c_str());
 
     const int league_size = _a.extent(0);
-    Kokkos::TeamPolicy<DeviceType> policy(league_size, Kokkos::AUTO);
+    Kokkos::TeamPolicy<execution_space> policy(league_size, Kokkos::AUTO);
     Kokkos::parallel_for((name + "::InverseLUFunctor").c_str(), policy, *this);
     Kokkos::Profiling::popRegion();
   }
