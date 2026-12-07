@@ -151,8 +151,7 @@ bool is_same_matrix(crsMat_t output_mat_actual, crsMat_t output_mat_reference) {
     x_view_t x("debug_x", output_mat_actual.numCols());
     scalar_t randStart, randEnd;
     KokkosKernels::Impl::getRandomBounds(10.0, randStart, randEnd);
-    Kokkos::Random_XorShift64_Pool<typename crsMat_t::execution_space> pool(424242);
-    Kokkos::fill_random(x, pool, randStart, randEnd);
+    KokkosKernels::Impl::det_fill_random(x, rand(), randStart, randEnd);
     auto y_actual  = create_random_y_vector(output_mat_actual, x);
     auto y_ref     = create_random_y_vector(output_mat_reference, x);
     using mag_t    = typename KokkosKernels::ArithTraits<scalar_t>::mag_type;
