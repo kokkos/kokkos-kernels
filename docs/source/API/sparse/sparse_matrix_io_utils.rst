@@ -12,7 +12,7 @@ Defined in header: :code:`KokkosSparse_IOUtils.hpp`
                                 OrdinalType block_elem_count = 1);
 
   template <typename ScalarType, typename OrdinalType, typename SizeType>
-  void kk_sparseMatrix_generate_lower_upper_triangle(char uplo, OrdinalType nrows,
+  void kk_sparseMatrix_generate_lower_upper_triangle(char uplo, bool unit_diag, OrdinalType nrows,
                                                      OrdinalType ncols, SizeType &nnz,
                                                      OrdinalType row_size_variance,
                                                      OrdinalType bandwidth,
@@ -48,6 +48,8 @@ Parameters
 :uplo: (``generate_lower_upper_triangle`` only) Character specifying 'L' for lower triangular
        or 'U' for upper triangular matrix.
 
+:unit_diag: Make every entry on the diagonal 1.
+
 :row_size_variance: Controls variance in the number of nonzeros per row.
 
 :bandwidth: Controls the bandwidth of the matrix. Nonzeros are placed within a diagonal band
@@ -80,7 +82,8 @@ Notes
 - All three functions allocate memory dynamically and return pointers. The caller is responsible
   for deallocating this memory.
 
-- The generated matrices are deterministic and reproducible across calls with the same parameters.
+- The generators consume the caller-seeded ``std::rand`` stream. Reproducibility requires
+  the same parameters and reseeding that stream to the same value before each call.
 
 - Matrix values are sampled uniformly from the range (-50, 50) for real types, or
   (-50 - 50i, 50 + 50i) for complex types.

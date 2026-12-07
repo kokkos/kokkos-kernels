@@ -7,11 +7,11 @@
 #include <Kokkos_Core.hpp>
 #include <KokkosKernels_config.h>
 
-#include "KokkosKernels_TestUtils.hpp"
-
 #if defined(KOKKOSKERNELS_TEST_ETI_ONLY) && !defined(KOKKOSKERNELS_ETI_ONLY)
 #define KOKKOSKERNELS_ETI_ONLY
 #endif
+
+#include "KokkosKernels_TestUtils.hpp"
 
 class CommonParent : public ::testing::Test {
  protected:
