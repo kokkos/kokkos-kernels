@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.abspath('.'))
 master_doc = "index"
 
 project = 'Kokkos Kernels'
-copyright = 'Copyright Contributors to the Kokkos project'
+copyright = 'Copyright Contributors to the Kokkos project. Documentation under CC BY 4.0; code samples under Apache 2.0 with LLVM Exceptions'
 author = 'lots of people'
 
 # The full version, including alpha/beta/rc tags
@@ -62,6 +62,14 @@ html_theme = 'furo'
 html_logo = 'http://kokkos.org/download/logos/kokkos.svg'
 
 html_theme_options = {
+    "footer_icons": [
+        {
+            "name": "Creative Commons Attribution 4.0 International License",
+            "url": "https://creativecommons.org/licenses/by/4.0/",
+            "html": '<img src="https://mirrors.creativecommons.org/presskit/buttons/88x31/svg/by.svg" '
+                    'alt="CC BY 4.0" width="120" height="42">',
+        },
+    ],
     "announcement": "Kokkos User Group 2027 (Montr&eacute;al, April 15&ndash;16): <a href='https://kokkos.org/community/events/2027-04-14-kokkos-user-group-meeting/'>submit your talk</a> by January 17!",
 }
 

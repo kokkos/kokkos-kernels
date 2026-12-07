@@ -152,3 +152,9 @@
   width: auto;
   margin: 0;
 }
+
+/* Furo forces footer icons into a 1em square; size the CC badge by width and keep its aspect ratio */
+.bottom-of-page .icons img {
+  width: 120px;
+  height: auto;
+}
