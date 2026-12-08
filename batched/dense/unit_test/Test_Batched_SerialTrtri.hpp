@@ -139,7 +139,6 @@ void impl_test_batched_trtri(const int N, const int K) {
   Kokkos::parallel_for(
       "KokkosBatched::Test::InitDiagTRTRI", Kokkos::MDRangePolicy<execution_space, Kokkos::Rank<2>>({0, 0}, {N, K}),
       KOKKOS_LAMBDA(const int k, const int i) { A(k, i, i) += ScalarType(10); });
-  Kokkos::fence();
 
   Kokkos::deep_copy(A_host, A);
   // Make A_host a lower triangle
@@ -155,7 +154,6 @@ void impl_test_batched_trtri(const int N, const int K) {
   }
   Kokkos::deep_copy(A, A_host);
   Kokkos::deep_copy(A_original, A);
-  Kokkos::fence();
 
 #if PRINT_MAT
   printf("A_original:\n");
@@ -245,9 +243,7 @@ void impl_test_batched_trtri(const int N, const int K) {
                          vgemm);
   }
 
-  Kokkos::fence();
   Kokkos::deep_copy(I_host, A_I);
-  Kokkos::fence();
 
 #if PRINT_MAT
   printf("I_host:\n");

@@ -146,7 +146,6 @@ void impl_test_trmm(char side, char uplo, char trans, char diag, int M, int N, S
                        Kokkos::TeamPolicy<execution_space>(
                            M, Kokkos::AUTO, KokkosKernels::Impl::kk_get_max_vector_size<execution_space>()),
                        vgemm);
-  Kokkos::fence();
   Kokkos::deep_copy(host_B_expected, B_expected);
 
   KokkosBlas::trmm(&side, &uplo, &trans, &diag, alpha, A, B);
