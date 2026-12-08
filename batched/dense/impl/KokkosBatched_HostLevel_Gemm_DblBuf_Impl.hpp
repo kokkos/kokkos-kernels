@@ -411,8 +411,8 @@ class BatchedDblBufGemm {
 #pragma unroll
 #endif  // KOKKOS_ENABLE_PRAGMA_UNROLL
             for (int i = 0; i < REG_N; ++i)
-              prefetch_reg_b[i] = access_view_bounds_check<view_value_type>(
-                  svB, thread_id + k_tile_offset, n_offset + i * STRIDE_N, bounds_check_tag_);
+              prefetch_reg_b[i] = access_view_bounds_check<view_value_type>(svB, thread_id + k_tile_offset,
+                                                                            n_offset + i * STRIDE_N, bounds_check_tag_);
 
 #if defined(KOKKOS_ENABLE_PRAGMA_UNROLL)
 #pragma unroll
@@ -551,8 +551,8 @@ class BatchedDblBufGemm {
 #pragma unroll
 #endif  // KOKKOS_ENABLE_PRAGMA_UNROLL
             for (int i = 0; i < REG_N; ++i)
-              prefetch_reg_b[i] = access_view_bounds_check<view_value_type>(
-                  svB, vlane_id + k_tile_offset, n_offset + i * STRIDE_N, bounds_check_tag_);
+              prefetch_reg_b[i] = access_view_bounds_check<view_value_type>(svB, vlane_id + k_tile_offset,
+                                                                            n_offset + i * STRIDE_N, bounds_check_tag_);
 
 #if defined(KOKKOS_ENABLE_PRAGMA_UNROLL)
 #pragma unroll
