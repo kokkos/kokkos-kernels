@@ -242,10 +242,6 @@ class BatchedDblBufGemm {
    public:
     size_t get_n_sub_tiles() { return n_sub_tiles_; }
 
-    // NOTE: The functor must not hold a reference to the enclosing
-    // BatchedDblBufGemm: that object lives on the host, so dereferencing it in
-    // device code is invalid (and SYCL rejects reference members outright).
-    // Everything the operator needs is copied into the functor here.
     Functor(BatchedDblBufGemm &ei, AViewType A, BViewType B, CViewType C) : A_(A), B_(B), C_(C) {
       if (std::is_same<ArgBatchSzDim, BatchLayout::Left>::value) {
         ei.c_batch_size_ = ei.C_.extent_int(0);
