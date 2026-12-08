@@ -3,7 +3,6 @@
 #ifndef KOKKOSBATCHED_SYPMV_HPP_
 #define KOKKOSBATCHED_SYPMV_HPP_
 
-#include <concepts>
 #include <KokkosBatched_Util.hpp>
 
 /// \author Yuuichi Asahi (yuuichi.asahi@cea.fr)

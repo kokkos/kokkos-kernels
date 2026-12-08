@@ -88,7 +88,7 @@ KOKKOS_INLINE_FUNCTION int TeamSypmvInternal::invoke(const MemberType &member, O
                                                      const int ys0) {
   if constexpr (std::same_as<ArgUplo, KokkosBatched::Uplo::Lower>) {
     // Lower triangular specific implementation
-    Kokkos::parallel_for(Kokkos::TeamVectorRange(member, n), [&](const int i) {
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(member, n), [&](const int i) {
       auto index = [&](const int i0, const int i1) { return (i1 * (2 * n - i1 - 1) / 2 + i0) * as0; };
       auto sum   = sym_op(ap[index(i, i)]) * x[i * xs0];
       // Lower triangle:
@@ -111,7 +111,7 @@ KOKKOS_INLINE_FUNCTION int TeamSypmvInternal::invoke(const MemberType &member, O
     });
   } else {
     // Upper triangular specific implementation
-    Kokkos::parallel_for(Kokkos::TeamVectorRange(member, n), [&](const int i) {
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(member, n), [&](const int i) {
       auto index    = [&](const int i0, const int i1) { return (i1 * (i1 + 1) / 2 + i0) * as0; };
       ValueType sum = sym_op(ap[index(i, i)]) * x[i * xs0];
       // Upper triangle:
