@@ -4,6 +4,7 @@
 #ifndef KOKKOSBATCHED_SYPMV_IMPL_HPP_
 #define KOKKOSBATCHED_SYPMV_IMPL_HPP_
 
+#include <type_traits>
 #include <KokkosBlas_util.hpp>
 #include <KokkosBatched_Util.hpp>
 #include "KokkosBatched_Sypmv_Internal.hpp"
