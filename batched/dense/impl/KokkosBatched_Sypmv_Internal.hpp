@@ -70,7 +70,7 @@ KOKKOS_INLINE_FUNCTION int SerialSypmvInternal::invoke(Op op, SymOp sym_op, cons
 
 ///
 /// Team Internal Impl
-/// ====================
+/// ==================
 
 struct TeamSypmvInternal {
   template <typename ArgUplo, typename MemberType, typename Op, typename SymOp, typename ScalarType, typename ValueType>
@@ -139,7 +139,7 @@ KOKKOS_INLINE_FUNCTION int TeamSypmvInternal::invoke(const MemberType &member, O
 
 ///
 /// TeamVector Internal Impl
-/// ====================
+/// ========================
 
 struct TeamVectorSypmvInternal {
   template <typename ArgUplo, typename MemberType, typename Op, typename SymOp, typename ScalarType, typename ValueType>
