@@ -109,6 +109,10 @@ bool is_same_block_matrix(bsrMat_t output_mat_actual, bsrMat_t output_mat_refere
   // TODO BMK: fix bspgemm for half_t and re-enable below code to check values
   if constexpr (KokkosKernels::Impl::is_gpu_exec_space_v<typename device::execution_space> &&
                 TestUtils::is_half_v<eps_type>) {
+    // GTEST_SKIP() returns from the enclosing function, which must return void,
+    // so invoke it from a lambda. This marks the test as skipped while the caller
+    // continues to run the remaining cases (and the graph checks above still apply).
+    [] { GTEST_SKIP() << "bspgemm value check is disabled for half_t on GPU"; }();
     return true;
   }
   double eps = TestUtils::selectEpsilonForScalarType<typename scalar_view_t::non_const_value_type>(5e-7, 3e-2, 0.1);

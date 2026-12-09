@@ -299,8 +299,9 @@ void run_test_par_ilut_reuse_numeric_pattern() {
 
 template <typename scalar_t, typename lno_t, typename size_type, typename device>
 void run_test_par_ilut_precond() {
-  // half_t: Gram-Schmidt roundoff -> NaN, GMRES does not converge.
-  if constexpr (TestUtils::is_half_v<scalar_t>) return;
+  if constexpr (TestUtils::is_half_v<scalar_t>) {
+    GTEST_SKIP() << "par_ilut preconditioned GMRES does not converge for half_t (Gram-Schmidt roundoff produces NaN)";
+  }
   // Test using par_ilut as a preconditioner
   // Does (LU)^inv Ax = (LU)^inv b converge faster than solving Ax=b?
   using exe_space      = typename device::execution_space;

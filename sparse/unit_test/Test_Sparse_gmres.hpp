@@ -186,8 +186,9 @@ struct GmresTest {
 
 template <typename scalar_t, typename lno_t, typename size_type, typename device>
 void test_gmres() {
-  // half_t: Gram-Schmidt roundoff -> NaN, GMRES does not converge.
-  if constexpr (TestUtils::is_half_v<scalar_t>) return;
+  if constexpr (TestUtils::is_half_v<scalar_t>) {
+    GTEST_SKIP() << "GMRES does not converge for half_t (Gram-Schmidt roundoff produces NaN)";
+  }
   using TestStruct = Test::GmresTest<scalar_t, lno_t, size_type, device>;
   TestStruct::template run_test_gmres<false>();
   TestStruct::template run_test_gmres<true>();

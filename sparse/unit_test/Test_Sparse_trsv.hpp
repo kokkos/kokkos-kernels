@@ -180,7 +180,7 @@ void test_trsv_mv() {
   if constexpr (TestUtils::is_half_v<scalar_t>) {
     TestStruct::template test_trsv_mv<false>(50, 50 * 15, 35, 5, 1);
     TestStruct::template test_trsv_mv<false>(50, 50 * 15, 35, 5, 3);
-    return;
+    GTEST_SKIP() << "Block (BSR) trsv_mv cases are not run for half_t; small CRS cases ran";
   }
   TestStruct::template test_trsv_mv<false>(1000, 1000 * 30, 200, 10, 1);
   TestStruct::template test_trsv_mv<false>(800, 800 * 30, 100, 10, 5);

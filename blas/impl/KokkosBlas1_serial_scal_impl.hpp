@@ -20,6 +20,9 @@ struct SerialScaleInternal {
 #pragma unroll
 #endif
     for (int i = 0; i < m; ++i) {
+      // Compute the product into an intermediate and assign it back rather than
+      // using A[i] *= alpha, for the situation where ValueType is half_t and
+      // ScalarType is double (Kokkos doesn't provide that overload)
       ValueType aval     = A[i * as0];
       auto alpha_times_a = aval * alpha;
       A[i * as0]         = alpha_times_a;
