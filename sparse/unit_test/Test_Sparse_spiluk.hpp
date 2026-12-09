@@ -782,6 +782,8 @@ void test_spiluk() {
   if constexpr (!TestUtils::is_half_v<scalar_t>) {
     TestStruct::template run_test_spiluk_precond<false>();
     TestStruct::template run_test_spiluk_precond<true>();
+  } else {
+    GTEST_SKIP() << "spiluk preconditioner cases are not run for half_t";
   }
 }
 
