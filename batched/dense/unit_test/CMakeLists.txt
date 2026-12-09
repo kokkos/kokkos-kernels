@@ -93,6 +93,7 @@ set(BATCHED_DLA_SPLIT_GROUPS
   Spr
   Swap
   Symm
+  Sypmv
   Symv
   Syr2k
   Syrk
