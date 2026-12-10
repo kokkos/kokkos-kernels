@@ -10,6 +10,7 @@
 #include "Test_Blas1_axpy.hpp"
 #include "Test_Blas1_axpby_unification.hpp"
 #include "Test_Blas1_dot.hpp"
+#include "Test_Blas1_dot_multi_gpu.hpp"
 #include "Test_Blas1_iamax.hpp"
 #include "Test_Blas1_mult.hpp"
 #include "Test_Blas1_nrm1.hpp"
