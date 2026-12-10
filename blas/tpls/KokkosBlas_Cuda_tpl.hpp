@@ -6,8 +6,7 @@
 
 #if defined(KOKKOSKERNELS_ENABLE_TPL_CUBLAS)
 #include <KokkosBlas_tpl_spec.hpp>
-#include <map>
-#include <mutex>
+#include <atomic>
 
 namespace KokkosBlas {
 namespace Impl {
@@ -21,37 +20,32 @@ CudaBlasSingleton::CudaBlasSingleton(int device) {
 CudaBlasSingleton::~CudaBlasSingleton() { cublasDestroy(handle); }
 
 namespace {
-struct PerDeviceHandles {
-  std::mutex mutex;
-  // Destroyed in Kokkos::finalize (like KokkosKernels::Impl::Singleton), not at static destruction.
-  std::map<int, CudaBlasSingleton*> instances;
-};
+// Trivially destructible state, so that it stays valid for finalize hooks that run from atexit
+// after static destructors. Handles are freed in a Kokkos finalize hook.
+constexpr int max_cublas_devices = 64;
+std::atomic<CudaBlasSingleton*> cublas_handles[max_cublas_devices];
+std::atomic<bool> cublas_hook_registered{false};
 
-PerDeviceHandles& per_device_handles() {
-  static PerDeviceHandles s;
-  return s;
+void destroy_cublas_handles() {
+  for (auto& h : cublas_handles) delete h.exchange(nullptr);
 }
 }  // namespace
 
 CudaBlasSingleton& CudaBlasSingleton::singleton(int device) {
+  if (device < 0 || device >= max_cublas_devices) Kokkos::abort("CUBLAS: device id out of range\n");
   // cuBLAS calls must be issued with the handle's device being current.
   cudaSetDevice(device);
-  auto& s = per_device_handles();
-  std::lock_guard<std::mutex> lock(s.mutex);
-  auto it = s.instances.find(device);
-  if (it == s.instances.end()) {
-    it = s.instances.emplace(device, new CudaBlasSingleton(device)).first;
-    Kokkos::push_finalize_hook([device]() {
-      auto& hs = per_device_handles();
-      std::lock_guard<std::mutex> hlock(hs.mutex);
-      auto found = hs.instances.find(device);
-      if (found != hs.instances.end()) {
-        delete found->second;
-        hs.instances.erase(found);
-      }
-    });
+  CudaBlasSingleton* p = cublas_handles[device].load();
+  if (p == nullptr) {
+    auto* created = new CudaBlasSingleton(device);
+    if (cublas_handles[device].compare_exchange_strong(p, created)) {
+      p = created;
+      if (!cublas_hook_registered.exchange(true)) Kokkos::push_finalize_hook(destroy_cublas_handles);
+    } else {
+      delete created;  // another thread won the race; p now holds its handle
+    }
   }
-  return *it->second;
+  return *p;
 }
 
 CudaBlasSingleton& CudaBlasSingleton::singleton() {
@@ -61,9 +55,9 @@ CudaBlasSingleton& CudaBlasSingleton::singleton() {
 }
 
 bool CudaBlasSingleton::is_initialized() {
-  auto& s = per_device_handles();
-  std::lock_guard<std::mutex> lock(s.mutex);
-  return !s.instances.empty();
+  for (auto& h : cublas_handles)
+    if (h.load() != nullptr) return true;
+  return false;
 }
 
 }  // namespace Impl
