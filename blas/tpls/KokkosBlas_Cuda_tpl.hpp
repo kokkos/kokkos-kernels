@@ -43,7 +43,7 @@ CudaBlasSingleton& CudaBlasSingleton::singleton(int device) {
     it = s.instances.emplace(device, new CudaBlasSingleton(device)).first;
     Kokkos::push_finalize_hook([device]() {
       auto& hs = per_device_handles();
-      std::lock_guard<std::mutex> lock(hs.mutex);
+      std::lock_guard<std::mutex> hlock(hs.mutex);
       auto found = hs.instances.find(device);
       if (found != hs.instances.end()) {
         delete found->second;
