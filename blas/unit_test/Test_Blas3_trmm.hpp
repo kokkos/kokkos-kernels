@@ -12,27 +12,6 @@
 
 namespace Test {
 
-template <class ViewTypeA, class ExecutionSpace>
-struct UnitDiagTRMM {
-  ViewTypeA A_;
-  using ScalarA = typename ViewTypeA::value_type;
-
-  UnitDiagTRMM(const ViewTypeA& A) : A_(A) {}
-
-  KOKKOS_INLINE_FUNCTION
-  void operator()(const int& i) const { A_(i, i) = ScalarA(1); }
-};
-template <class ViewTypeA, class ExecutionSpace>
-struct NonUnitDiagTRMM {
-  ViewTypeA A_;
-  using ScalarA = typename ViewTypeA::value_type;
-
-  NonUnitDiagTRMM(const ViewTypeA& A) : A_(A) {}
-
-  KOKKOS_INLINE_FUNCTION
-  void operator()(const int& i) const { A_(i, i) = A_(i, i) + 10; }
-};
-
 template <class ViewTypeA, class ViewTypeB, class ViewTypeC, class ExecutionSpace>
 struct trmm_VanillaGEMM {
   bool A_t, B_t, A_c, B_c;
@@ -89,10 +68,8 @@ void impl_test_trmm(char side, char uplo, char trans, char diag, int M, int N, S
   using APT             = KokkosKernels::ArithTraits<ScalarA>;
   using mag_type        = typename APT::mag_type;
 
-  double machine_eps = APT::epsilon();
-  const mag_type eps = 1.0e8 * machine_eps;  //~1e-13 for double
-  bool A_l           = (side == 'L') || (side == 'l');
-  int K              = A_l ? M : N;
+  bool A_l = (side == 'L') || (side == 'l');
+  int K    = A_l ? M : N;
   ViewTypeA A("A", K, K);
   ViewTypeB B("B", M, N);
   ViewTypeB B_expected("B_expected", M, N);
@@ -109,21 +86,15 @@ void impl_test_trmm(char side, char uplo, char trans, char diag, int M, int N, S
 
   Kokkos::Random_XorShift64_Pool<execution_space> rand_pool(seed);
 
-  if ((diag == 'U') || (diag == 'u')) {
-    // Initialize A with deterministic random numbers
-    Kokkos::fill_random(A, rand_pool, Kokkos::rand<Kokkos::Random_XorShift64<execution_space>, ScalarA>::max());
-    using functor_type = UnitDiagTRMM<ViewTypeA, execution_space>;
-    functor_type udtrmm(A);
-    // Initialize As diag with 1s
-    Kokkos::parallel_for("KokkosBlas::Test::UnitDiagTRMM", Kokkos::RangePolicy<execution_space>(0, K), udtrmm);
-  } else {  //(diag=='N')||(diag=='n')
-    // Initialize A with random numbers
-    Kokkos::fill_random(A, rand_pool, Kokkos::rand<Kokkos::Random_XorShift64<execution_space>, ScalarA>::max());
-    using functor_type = NonUnitDiagTRMM<ViewTypeA, execution_space>;
-    functor_type nudtrmm(A);
-    // Initialize As diag with A(i,i)+10
-    Kokkos::parallel_for("KokkosBlas::Test::NonUnitDiagTRMM", Kokkos::RangePolicy<execution_space>(0, K), nudtrmm);
-  }
+  const bool unit_diag = (diag == 'U') || (diag == 'u');
+  // Initialize A with random numbers
+  Kokkos::fill_random(A, rand_pool, Kokkos::rand<Kokkos::Random_XorShift64<execution_space>, ScalarA>::max());
+  // Initialize As diag with A(i,i)+10.
+  // For diag == 'U', trmm must not read these entries: it should behave as if they were 1.
+  // Storing non-unit values here checks that (e.g. A holds an in-place LU factorization).
+  Kokkos::parallel_for(
+      "KokkosBlas::Test::InitDiagTRMM", Kokkos::RangePolicy<execution_space>(0, K),
+      KOKKOS_LAMBDA(const int i) { A(i, i) += ScalarA(10); });
   Kokkos::fill_random(B, rand_pool, Kokkos::rand<Kokkos::Random_XorShift64<execution_space>, ScalarA>::max());
 
   Kokkos::deep_copy(host_A, A);
@@ -138,6 +109,16 @@ void impl_test_trmm(char side, char uplo, char trans, char diag, int M, int N, S
   }
   Kokkos::deep_copy(A, host_A);
 
+  // A_ref is the triangular matrix that A represents given diag: identical to A for diag 'N',
+  // and A with its diagonal replaced by ones for diag 'U'.
+  ViewTypeA A_ref("A_ref", K, K);
+  Kokkos::deep_copy(A_ref, A);
+  if (unit_diag) {
+    Kokkos::parallel_for(
+        "KokkosBlas::Test::UnitDiagTRMM", Kokkos::RangePolicy<execution_space>(0, K),
+        KOKKOS_LAMBDA(const int i) { A_ref(i, i) = ScalarA(1); });
+  }
+
   struct trmm_VanillaGEMM<ViewTypeB, ViewTypeA, ViewTypeB, execution_space> vgemm;
   if (A_l) {
     // B_expected = alpha * op(A) * B + beta * C = 1 * op(A) * B + 0 * C
@@ -145,7 +126,7 @@ void impl_test_trmm(char side, char uplo, char trans, char diag, int M, int N, S
     vgemm.B_t = false;
     vgemm.A_c = (trans == 'C') || (trans == 'c');
     vgemm.B_c = false;
-    vgemm.A   = A;
+    vgemm.A   = A_ref;
     vgemm.B   = B;
   } else {
     // B_expected = alpha * B * op(A) + beta * C = 1 * B * op(A) + 0 * C
@@ -154,7 +135,7 @@ void impl_test_trmm(char side, char uplo, char trans, char diag, int M, int N, S
     vgemm.A_c = false;
     vgemm.B_c = (trans == 'C') || (trans == 'c');
     vgemm.A   = B;
-    vgemm.B   = A;
+    vgemm.B   = A_ref;
   }
   vgemm.N     = N;
   vgemm.K     = K;
@@ -165,19 +146,26 @@ void impl_test_trmm(char side, char uplo, char trans, char diag, int M, int N, S
                        Kokkos::TeamPolicy<execution_space>(
                            M, Kokkos::AUTO, KokkosKernels::Impl::kk_get_max_vector_size<execution_space>()),
                        vgemm);
-  Kokkos::fence();
   Kokkos::deep_copy(host_B_expected, B_expected);
 
   KokkosBlas::trmm(&side, &uplo, &trans, &diag, alpha, A, B);
   Kokkos::deep_copy(host_B_actual, B);
 
+  // Compute absolute tolerance for B entries based on how its entries get computed as a
+  // length K dot product. Take upper bound for that and add a small constant fudge factor.
+  const ScalarA rand_max     = Kokkos::rand<Kokkos::Random_XorShift64<execution_space>, ScalarA>::max();
+  const mag_type val_max     = APT::abs(rand_max);
+  const mag_type diag_max    = APT::abs(rand_max + ScalarA(10));
+  const mag_type abs_dot_max = (diag_max + mag_type(K - 1) * val_max) * val_max;
+  const mag_type tol         = mag_type(4) * mag_type(K + 3) * APT::epsilon() * APT::abs(ScalarA(alpha)) * abs_dot_max;
+
   bool test_flag = true;
   for (int i = 0; i < M; i++) {
     for (int j = 0; j < N; j++) {
-      if (APT::abs(host_B_actual(i, j) - host_B_expected(i, j)) > eps) {
+      if (APT::abs(host_B_actual(i, j) - host_B_expected(i, j)) > tol) {
         test_flag = false;
-        // printf("   Error: eps ( %g ), abs_result( %.15lf ) != abs_solution(
-        // %.15lf ) (abs result-solution %g) at (i %d, j %d)\n", eps,
+        // printf("   Error: tol ( %g ), abs_result( %.15lf ) != abs_solution(
+        // %.15lf ) (abs result-solution %g) at (i %d, j %d)\n", tol,
         // APT::abs(host_B_actual(i,j)), APT::abs(B_expected(i,j)),
         // APT::abs(host_B_actual(i,j) - B_expected(i,j)), i, j);
         break;
