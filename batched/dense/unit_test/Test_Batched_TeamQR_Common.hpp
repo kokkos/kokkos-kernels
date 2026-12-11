@@ -188,7 +188,7 @@ void impl_test_batched_team_qr(const int numMat, const int numRows, const int nu
 
   MatricesType As("A", numMat, numRows, numCols), Bs("B", numMat, numRows, numCols), Qs("Q", numMat, numRows, numRows),
       Qts("Qt", numMat, numRows, numRows), Is("I", numMat, numRows, numRows);
-  TauViewType taus("tau", numMat, numCols), bs("b", numMat, numRows);
+  TauViewType taus("tau", numMat, Kokkos::min(numRows, numCols)), bs("b", numMat, numRows);
   WorkViewType ws("w", static_cast<size_t>(numMat) * max_rows_cols);
   ErrorViewType error("error", numMat);
 
@@ -217,9 +217,9 @@ void impl_test_batched_team_qr(const int numMat, const int numRows, const int nu
 
 template <typename DeviceType, typename Scalar, typename ArgMode>
 void test_batched_team_qr() {
-  // {numMat, numRows, numCols}: square, tall (exercises the min(m,n) loop bound), and tiny cases
-  constexpr int cases[][3] = {{0, 5, 5},  {1, 1, 1},   {1, 2, 1},    {1, 4, 3},
-                              {64, 7, 7}, {64, 10, 6}, {16, 20, 20}, {16, 24, 16}};
+  // {numMat, numRows, numCols}: square, tall, wide (both exercise the min(m,n) reflector count), and tiny cases
+  constexpr int cases[][3] = {{0, 5, 5},   {1, 1, 1},  {1, 2, 1},    {1, 4, 3},    {1, 2, 3},   {64, 7, 7},
+                              {64, 10, 6}, {64, 3, 5}, {16, 20, 20}, {16, 24, 16}, {16, 12, 20}};
   for (const auto &c : cases) {
 #if defined(KOKKOSKERNELS_INST_LAYOUTLEFT)
     impl_test_batched_team_qr<DeviceType, Kokkos::LayoutLeft, Scalar, ArgMode>(c[0], c[1], c[2]);

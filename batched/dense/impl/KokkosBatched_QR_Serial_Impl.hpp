@@ -32,8 +32,9 @@ KOKKOS_INLINE_FUNCTION int SerialQR<Algo::QR::Unblocked>::invoke(const AViewType
     Kokkos::printf("KokkosBatched::SerialQR::invoke: w must have a contiguous span.");
     return 1;
   }
-  if (A.extent_int(1) != t.extent_int(0)) {
-    Kokkos::printf("KokkosBatched::SerialQR::invoke: A.extent(1) is different from t.extent(0).");
+  // one reflector per column of the leading min(m, n) block
+  if (t.extent_int(0) < Kokkos::min(A.extent_int(0), A.extent_int(1))) {
+    Kokkos::printf("KokkosBatched::SerialQR::invoke: t.extent(0) is less than min(A.extent(0), A.extent(1)).");
     return 1;
   }
 #endif

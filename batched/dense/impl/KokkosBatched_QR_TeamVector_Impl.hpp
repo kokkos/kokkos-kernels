@@ -36,8 +36,9 @@ struct TeamVectorQR<MemberType, Algo::QR::Unblocked> {
       Kokkos::printf("KokkosBatched::TeamVectorQR::invoke: w must have a contiguous span.");
       return 1;
     }
-    if (A.extent_int(1) != t.extent_int(0)) {
-      Kokkos::printf("KokkosBatched::TeamVectorQR::invoke: A.extent(1) is different from t.extent(0).");
+    // one reflector per column of the leading min(m, n) block
+    if (t.extent_int(0) < Kokkos::min(A.extent_int(0), A.extent_int(1))) {
+      Kokkos::printf("KokkosBatched::TeamVectorQR::invoke: t.extent(0) is less than min(A.extent(0), A.extent(1)).");
       return 1;
     }
 #endif

@@ -37,8 +37,9 @@ KOKKOS_INLINE_FUNCTION static int checkTeamVectorApplyQInput([[maybe_unused]] co
     Kokkos::printf("KokkosBatched::TeamVectorApplyQ::invoke: w must have a contiguous span.");
     return 1;
   }
-  if (A.extent_int(1) != t.extent_int(0)) {
-    Kokkos::printf("KokkosBatched::TeamVectorApplyQ::invoke: A.extent(1) is different from t.extent(0).");
+  // A = QR stores min(A.extent(0), A.extent(1)) reflectors
+  if (t.extent_int(0) < Kokkos::min(A.extent_int(0), A.extent_int(1))) {
+    Kokkos::printf("KokkosBatched::TeamVectorApplyQ::invoke: t.extent(0) is less than min(A.extent(0), A.extent(1)).");
     return 1;
   }
 #endif
@@ -63,10 +64,11 @@ struct TeamVectorApplyQ<MemberType, Side::Left, Trans::NoTranspose, Algo::ApplyQ
     constexpr size_t B_rank = BViewType::rank();
     const size_t B_extent_1 = B_rank == 1 ? 1 : B.extent(1);
     const size_t B_stride_1 = B_rank == 1 ? 1 : B.stride(1);
+    const int k             = Kokkos::min(A.extent_int(0), A.extent_int(1));
 
-    return TeamVectorApplyQ_LeftForwardInternal::invoke(member, B.extent(0), B_extent_1, A.extent(1), A.data(),
-                                                        A.stride(0), A.stride(1), t.data(), t.stride(0), B.data(),
-                                                        B.stride(0), B_stride_1, w.data());
+    return TeamVectorApplyQ_LeftForwardInternal::invoke(member, B.extent(0), B_extent_1, k, A.data(), A.stride(0),
+                                                        A.stride(1), t.data(), t.stride(0), B.data(), B.stride(0),
+                                                        B_stride_1, w.data());
   }
 };
 
@@ -83,10 +85,11 @@ struct TeamVectorApplyQ<MemberType, Side::Left, Trans::Transpose, Algo::ApplyQ::
     constexpr size_t B_rank = BViewType::rank();
     const size_t B_extent_1 = B_rank == 1 ? 1 : B.extent(1);
     const size_t B_stride_1 = B_rank == 1 ? 1 : B.stride(1);
+    const int k             = Kokkos::min(A.extent_int(0), A.extent_int(1));
 
-    return TeamVectorApplyQ_LeftBackwardInternal::invoke(member, B.extent(0), B_extent_1, A.extent(1), A.data(),
-                                                         A.stride(0), A.stride(1), t.data(), t.stride(0), B.data(),
-                                                         B.stride(0), B_stride_1, w.data());
+    return TeamVectorApplyQ_LeftBackwardInternal::invoke(member, B.extent(0), B_extent_1, k, A.data(), A.stride(0),
+                                                         A.stride(1), t.data(), t.stride(0), B.data(), B.stride(0),
+                                                         B_stride_1, w.data());
   }
 };
 
@@ -103,10 +106,11 @@ struct TeamVectorApplyQ<MemberType, Side::Right, Trans::NoTranspose, Algo::Apply
     constexpr size_t B_rank = BViewType::rank();
     const size_t B_extent_1 = B_rank == 1 ? 1 : B.extent(1);
     const size_t B_stride_1 = B_rank == 1 ? 1 : B.stride(1);
+    const int k             = Kokkos::min(A.extent_int(0), A.extent_int(1));
 
-    return TeamVectorApplyQ_RightForwardInternal::invoke(member, B.extent(0), B_extent_1, A.extent(1), A.data(),
-                                                         A.stride(0), A.stride(1), t.data(), t.stride(0), B.data(),
-                                                         B.stride(0), B_stride_1, w.data());
+    return TeamVectorApplyQ_RightForwardInternal::invoke(member, B.extent(0), B_extent_1, k, A.data(), A.stride(0),
+                                                         A.stride(1), t.data(), t.stride(0), B.data(), B.stride(0),
+                                                         B_stride_1, w.data());
   }
 };
 
@@ -123,10 +127,11 @@ struct TeamVectorApplyQ<MemberType, Side::Right, Trans::Transpose, Algo::ApplyQ:
     constexpr size_t B_rank = BViewType::rank();
     const size_t B_extent_1 = B_rank == 1 ? 1 : B.extent(1);
     const size_t B_stride_1 = B_rank == 1 ? 1 : B.stride(1);
+    const int k             = Kokkos::min(A.extent_int(0), A.extent_int(1));
 
-    return TeamVectorApplyQ_RightBackwardInternal::invoke(member, B.extent(0), B_extent_1, A.extent(1), A.data(),
-                                                          A.stride(0), A.stride(1), t.data(), t.stride(0), B.data(),
-                                                          B.stride(0), B_stride_1, w.data());
+    return TeamVectorApplyQ_RightBackwardInternal::invoke(member, B.extent(0), B_extent_1, k, A.data(), A.stride(0),
+                                                          A.stride(1), t.data(), t.stride(0), B.data(), B.stride(0),
+                                                          B_stride_1, w.data());
   }
 };
 
