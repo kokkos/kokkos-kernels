@@ -12,7 +12,7 @@ Defined in header: :code:`KokkosBatched_ApplyHouseholder_Decl.hpp`
       const wViewType &w);
     };
 
-    template <typename MemberType, typename ArgSide>
+    template <typename MemberType, typename ArgSide, typename ArgTrans = Trans::NoTranspose>
     struct TeamVectorApplyHouseholder {
       template <typename uViewType, typename tauViewType, typename AViewType, typename wViewType>
       KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, const uViewType &u2, const tauViewType &tau,

@@ -10,7 +10,7 @@
 namespace KokkosBatched {
 
 ///
-/// Serial Householder
+/// Serial ApplyHouseholder
 ///
 
 // level 1 operation
@@ -21,8 +21,12 @@ struct SerialApplyHouseholder {
                                            const wViewType &w);
 };
 
+///
+/// TeamVector ApplyHouseholder
+///
+
 // level 1 operation
-template <typename MemberType, typename ArgSide>
+template <typename MemberType, typename ArgSide, typename ArgTrans = Trans::NoTranspose>
 struct TeamVectorApplyHouseholder {
   template <typename uViewType, typename tauViewType, typename AViewType, typename wViewType>
   KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, const uViewType &u2, const tauViewType &tau,

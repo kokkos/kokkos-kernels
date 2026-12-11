@@ -14,6 +14,7 @@
 #include "KokkosBatched_ApplyQ_Decl.hpp"
 
 #include "KokkosKernels_TestUtils.hpp"
+#include "Test_Batched_TeamQR_Common.hpp"
 
 using namespace KokkosBatched;
 
@@ -158,6 +159,8 @@ int test_batched_qr() {
     }
   }
 #endif
+
+  Test::TeamQR::test_batched_team_qr<DeviceType, ValueType, Mode::TeamVector>();
 
   return 0;
 }

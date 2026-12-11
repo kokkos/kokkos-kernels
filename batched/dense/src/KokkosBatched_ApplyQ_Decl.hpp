@@ -31,10 +31,10 @@ struct SerialApplyQ {
 
 template <typename MemberType, typename ArgSide, typename ArgTrans, typename ArgAlgo>
 struct TeamApplyQ {
-  static_assert(is_side_v<ArgSide>, "KokkosBatched::SerialApplyQ: ArgSide must be a KokkosBatched::Side.");
-  static_assert(KokkosBlas::is_trans_v<ArgTrans>, "KokkosBatched::SerialApplyQ: ArgTrans must be a KokkosBlas::Trans.");
+  static_assert(is_side_v<ArgSide>, "KokkosBatched::TeamApplyQ: ArgSide must be a KokkosBatched::Side.");
+  static_assert(KokkosBlas::is_trans_v<ArgTrans>, "KokkosBatched::TeamApplyQ: ArgTrans must be a KokkosBlas::Trans.");
   static_assert(KokkosBlas::is_level2_v<ArgAlgo>,
-                "KokkosBatched::SerialApplyQ: ArgAlgo must be a KokkosBlas::Algo::Level2.");
+                "KokkosBatched::TeamApplyQ: ArgAlgo must be a KokkosBlas::Algo::Level2.");
 
   template <typename AViewType, typename tViewType, typename BViewType, typename wViewType>
   KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, const AViewType &A, const tViewType &t,
@@ -47,10 +47,11 @@ struct TeamApplyQ {
 
 template <typename MemberType, typename ArgSide, typename ArgTrans, typename ArgAlgo>
 struct TeamVectorApplyQ {
-  static_assert(is_side_v<ArgSide>, "KokkosBatched::SerialApplyQ: ArgSide must be a KokkosBatched::Side.");
-  static_assert(KokkosBlas::is_trans_v<ArgTrans>, "KokkosBatched::SerialApplyQ: ArgTrans must be a KokkosBlas::Trans.");
+  static_assert(is_side_v<ArgSide>, "KokkosBatched::TeamVectorApplyQ: ArgSide must be a KokkosBatched::Side.");
+  static_assert(KokkosBlas::is_trans_v<ArgTrans>,
+                "KokkosBatched::TeamVectorApplyQ: ArgTrans must be a KokkosBlas::Trans.");
   static_assert(KokkosBlas::is_level2_v<ArgAlgo>,
-                "KokkosBatched::SerialApplyQ: ArgAlgo must be a KokkosBlas::Algo::Level2.");
+                "KokkosBatched::TeamVectorApplyQ: ArgAlgo must be a KokkosBlas::Algo::Level2.");
 
   template <typename AViewType, typename tViewType, typename BViewType, typename wViewType>
   KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, const AViewType &A, const tViewType &t,

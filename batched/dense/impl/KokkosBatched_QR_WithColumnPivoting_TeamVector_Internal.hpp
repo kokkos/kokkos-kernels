@@ -122,8 +122,8 @@ struct TeamVectorQR_WithColumnPivotingInternal {
       member.team_barrier();
 
       // left apply householder to A22
-      TeamVectorApplyLeftHouseholderInternal::invoke(member, m_A22, n_A22, tau, A_part3x3.A21, as0, A_part3x3.A12, as1,
-                                                     A_part3x3.A22, as0, as1, w);
+      TeamVectorApplyLeftHouseholderInternal<Trans::Transpose>::invoke(member, m_A22, n_A22, tau, A_part3x3.A21, as0,
+                                                                       A_part3x3.A12, as1, A_part3x3.A22, as0, as1, w);
       member.team_barrier();
 
       // break condition
