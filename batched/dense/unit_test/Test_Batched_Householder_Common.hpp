@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-FileCopyrightText: Copyright Contributors to the Kokkos project
+#ifndef TEST_BATCHED_HOUSEHOLDER_COMMON_HPP
+#define TEST_BATCHED_HOUSEHOLDER_COMMON_HPP
+
+/// Shared test driver for the Serial, Team and TeamVector Householder / ApplyHouseholder kernels.
+
+#include "gtest/gtest.h"
+#include "Kokkos_Core.hpp"
+
+#include "KokkosBatched_Householder_Decl.hpp"
+#include "KokkosBatched_ApplyHouseholder_Decl.hpp"
+
+#include "KokkosKernels_TestUtils.hpp"
+
+namespace Test {
+namespace Householder {
+
+/// Maps an execution mode onto the corresponding Householder / ApplyHouseholder kernels.
+template <typename ArgMode>
+struct Kernels;
+
+// Serial kernels are run by a single thread of the team so that the same driver can be reused.
+template <>
+struct Kernels<KokkosBatched::Mode::Serial> {
+  template <typename MemberType, typename xViewType, typename tauViewType>
+  KOKKOS_INLINE_FUNCTION static void householder(const MemberType &member, const xViewType &x, const tauViewType &tau) {
+    Kokkos::single(Kokkos::PerTeam(member),
+                   [&]() { KokkosBatched::SerialHouseholder<KokkosBatched::Side::Left>::invoke(x, tau); });
+  }
+
+  template <typename ArgSide, typename ArgTrans, typename MemberType, typename uViewType, typename tauViewType,
+            typename AViewType, typename wViewType>
+  KOKKOS_INLINE_FUNCTION static void apply(const MemberType &member, const uViewType &u2, const tauViewType &tau,
+                                           const AViewType &A, const wViewType &w) {
+    Kokkos::single(Kokkos::PerTeam(member),
+                   [&]() { KokkosBatched::SerialApplyHouseholder<ArgSide, ArgTrans>::invoke(u2, tau, A, w); });
+  }
+};
+
+template <>
+struct Kernels<KokkosBatched::Mode::TeamVector> {
+  template <typename MemberType, typename xViewType, typename tauViewType>
+  KOKKOS_INLINE_FUNCTION static void householder(const MemberType &member, const xViewType &x, const tauViewType &tau) {
+    KokkosBatched::TeamVectorHouseholder<KokkosBatched::Side::Left>::invoke(member, x, tau);
+  }
+
+  template <typename ArgSide, typename ArgTrans, typename MemberType, typename uViewType, typename tauViewType,
+            typename AViewType, typename wViewType>
+  KOKKOS_INLINE_FUNCTION static void apply(const MemberType &member, const uViewType &u2, const tauViewType &tau,
+                                           const AViewType &A, const wViewType &w) {
+    KokkosBatched::TeamVectorApplyHouseholder<MemberType, ArgSide, ArgTrans>::invoke(member, u2, tau, A, w);
+  }
+};
+
+/// A single team handles one m x n matrix A:
+///   - xl (length m) and xr (length n) are reduced in place to the reflectors Hl and Hr
+///   - y  = Hl^H xl_orig                       (rank-1 left apply; must be [beta, 0, ..., 0])
+///   - LN = Hl A,  LT = Hl^H A,  LR = Hl^H (Hl A)
+///   - RN = A Hr,  RT = A Hr^H,  RR = (A Hr) Hr^H
+/// The host compares LN/LT/RN/RT against the explicit H = I - u u^H / tau (u = [1; u2]) and LR/RR against A.
+template <typename ArgMode, typename VecViewType, typename MatViewType>
+struct Functor_TestBatchedHouseholder {
+  VecViewType xl, xr, taul, taur, wl, wr, y;
+  MatViewType LN, LT, LR, RN, RT, RR;
+
+  template <typename MemberType>
+  KOKKOS_INLINE_FUNCTION void operator()(const MemberType &member) const {
+    using KokkosBatched::Side;
+    using KokkosBlas::Trans;
+    using K = Kernels<ArgMode>;
+
+    const int m = xl.extent_int(0), n = xr.extent_int(0);
+    auto u2l = Kokkos::subview(xl, Kokkos::pair<int, int>(1, m));
+    auto u2r = Kokkos::subview(xr, Kokkos::pair<int, int>(1, n));
+
+    K::householder(member, xl, taul);
+    member.team_barrier();
+    K::householder(member, xr, taur);
+    member.team_barrier();
+
+    K::template apply<Side::Left, Trans::Transpose>(member, u2l, taul, y, wl);
+    member.team_barrier();
+    K::template apply<Side::Left, Trans::NoTranspose>(member, u2l, taul, LN, wl);
+    member.team_barrier();
+    K::template apply<Side::Left, Trans::Transpose>(member, u2l, taul, LT, wl);
+    member.team_barrier();
+    K::template apply<Side::Left, Trans::NoTranspose>(member, u2l, taul, LR, wl);
+    member.team_barrier();
+    K::template apply<Side::Left, Trans::Transpose>(member, u2l, taul, LR, wl);
+    member.team_barrier();
+
+    K::template apply<Side::Right, Trans::NoTranspose>(member, u2r, taur, RN, wr);
+    member.team_barrier();
+    K::template apply<Side::Right, Trans::Transpose>(member, u2r, taur, RT, wr);
+    member.team_barrier();
+    K::template apply<Side::Right, Trans::NoTranspose>(member, u2r, taur, RR, wr);
+    member.team_barrier();
+    K::template apply<Side::Right, Trans::Transpose>(member, u2r, taur, RR, wr);
+  }
+};
+
+template <typename DeviceType, typename Scalar, typename ArgMode>
+void impl_test_batched_householder(const int m, const int n, const bool zero_tail) {
+  using execution_space = typename DeviceType::execution_space;
+  using VecViewType     = Kokkos::View<Scalar *, DeviceType>;
+  using MatViewType     = Kokkos::View<Scalar **, DeviceType>;
+  using KAT             = KokkosKernels::ArithTraits<Scalar>;
+  using mag_type        = typename KAT::mag_type;
+
+  // Non-real entries make tau complex, so H != H^H and the Transpose paths are actually exercised.
+  auto make_scalar = [](const double re, const double im) {
+    if constexpr (KAT::is_complex) {
+      return Scalar(re, im);
+    } else {
+      return Scalar(re + im);
+    }
+  };
+
+  VecViewType xl("xl", m), xr("xr", n), taul("taul", 1), taur("taur", 1), wl("wl", n), wr("wr", m), y("y", m);
+  MatViewType A("A", m, n), LN("LN", m, n), LT("LT", m, n), LR("LR", m, n), RN("RN", m, n), RT("RT", m, n),
+      RR("RR", m, n);
+
+  auto A_h  = Kokkos::create_mirror_view(A);
+  auto xl_h = Kokkos::create_mirror_view(xl);
+  auto xr_h = Kokkos::create_mirror_view(xr);
+  // zero_tail keeps the non-real chi1 but zeroes x(1:), which must still produce a real beta
+  for (int i = 0; i < m; ++i) xl_h(i) = (zero_tail && i > 0) ? KAT::zero() : make_scalar(i + 1, 2 * i + 1);
+  for (int j = 0; j < n; ++j) xr_h(j) = (zero_tail && j > 0) ? KAT::zero() : make_scalar(2 - j, j + 1);
+  mag_type norm_xl = 0, norm_xr = 0;
+  for (int i = 0; i < m; ++i) norm_xl += KAT::abs(xl_h(i)) * KAT::abs(xl_h(i));
+  for (int j = 0; j < n; ++j) norm_xr += KAT::abs(xr_h(j)) * KAT::abs(xr_h(j));
+  norm_xl = Kokkos::sqrt(norm_xl);
+  norm_xr = Kokkos::sqrt(norm_xr);
+  for (int i = 0; i < m; ++i)
+    for (int j = 0; j < n; ++j) A_h(i, j) = make_scalar(i + 1 + 0.25 * j, 0.5 * (i - j));
+  Kokkos::deep_copy(xl, xl_h);
+  Kokkos::deep_copy(xr, xr_h);
+  Kokkos::deep_copy(A, A_h);
+  Kokkos::deep_copy(y, xl_h);
+  for (auto &M : {LN, LT, LR, RN, RT, RR}) Kokkos::deep_copy(M, A);
+
+  Functor_TestBatchedHouseholder<ArgMode, VecViewType, MatViewType> functor{xl, xr, taul, taur, wl, wr, y,
+                                                                            LN, LT, LR,   RN,   RT, RR};
+  Kokkos::parallel_for("KokkosBatched::Test::Householder", Kokkos::TeamPolicy<execution_space>(1, Kokkos::AUTO),
+                       functor);
+  Kokkos::fence();
+
+  Kokkos::deep_copy(xl_h, xl);
+  Kokkos::deep_copy(xr_h, xr);
+  auto taul_h = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, taul);
+  auto taur_h = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, taur);
+  auto y_h    = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, y);
+  auto LN_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, LN);
+  auto LT_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, LT);
+  auto LR_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, LR);
+  auto RN_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, RN);
+  auto RT_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, RT);
+  auto RR_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, RR);
+
+  // entries of A, u and 1/tau are all O(10) at most
+  const mag_type tol = 1e3 * KAT::eps() * (m + n);
+
+  // u = [1; u2]; the factorization overwrote x(0) with beta and x(1:) with u2
+  auto ul               = [&](const int i) { return i == 0 ? KAT::one() : xl_h(i); };
+  auto ur               = [&](const int j) { return j == 0 ? KAT::one() : xr_h(j); };
+  const Scalar inv_taul = KAT::one() / taul_h(0), inv_taur = KAT::one() / taur_h(0);
+
+  // beta = x(0) after the reduction must be real with |beta| = ||x_orig|| (LAPACK convention, R real-diagonal)
+  EXPECT_NEAR_KK(Kokkos::imag(xl_h(0)), mag_type(0), tol);
+  EXPECT_NEAR_KK(KAT::abs(xl_h(0)), norm_xl, tol);
+  EXPECT_NEAR_KK(Kokkos::imag(xr_h(0)), mag_type(0), tol);
+  EXPECT_NEAR_KK(KAT::abs(xr_h(0)), norm_xr, tol);
+
+  // y = Hl^H xl_orig = beta e1
+  for (int i = 0; i < m; ++i) EXPECT_NEAR_KK(y_h(i), i == 0 ? xl_h(0) : KAT::zero(), tol);
+
+  // (H A)(i, j) = A(i, j) - inv_tau * u(i) * s(j),  s(j) = sum_k conj(u(k)) A(k, j)
+  for (int j = 0; j < n; ++j) {
+    Scalar s = KAT::zero();
+    for (int k = 0; k < m; ++k) s += KAT::conj(ul(k)) * A_h(k, j);
+    for (int i = 0; i < m; ++i) {
+      EXPECT_NEAR_KK(LN_h(i, j), A_h(i, j) - inv_taul * ul(i) * s, tol);
+      EXPECT_NEAR_KK(LT_h(i, j), A_h(i, j) - KAT::conj(inv_taul) * ul(i) * s, tol);
+      EXPECT_NEAR_KK(LR_h(i, j), A_h(i, j), tol);
+    }
+  }
+
+  // (A H)(i, j) = A(i, j) - inv_tau * r(i) * conj(u(j)),  r(i) = sum_k A(i, k) u(k)
+  for (int i = 0; i < m; ++i) {
+    Scalar r = KAT::zero();
+    for (int k = 0; k < n; ++k) r += A_h(i, k) * ur(k);
+    for (int j = 0; j < n; ++j) {
+      EXPECT_NEAR_KK(RN_h(i, j), A_h(i, j) - inv_taur * r * KAT::conj(ur(j)), tol);
+      EXPECT_NEAR_KK(RT_h(i, j), A_h(i, j) - KAT::conj(inv_taur) * r * KAT::conj(ur(j)), tol);
+      EXPECT_NEAR_KK(RR_h(i, j), A_h(i, j), tol);
+    }
+  }
+}
+
+template <typename DeviceType, typename Scalar, typename ArgMode>
+void test_batched_householder() {
+  // {m, n, zero_tail}: includes the degenerate length-1 reflector on each side and longer zero-tail reflectors,
+  // both of which exercise the zero-norm branch with a non-real chi1 for complex scalars
+  constexpr int cases[][3] = {{1, 1, 0}, {1, 4, 0}, {4, 1, 0}, {2, 3, 0}, {5, 5, 0}, {9, 6, 0}, {3, 2, 1}, {6, 5, 1}};
+  for (const auto &c : cases) impl_test_batched_householder<DeviceType, Scalar, ArgMode>(c[0], c[1], c[2] != 0);
+}
+
+}  // namespace Householder
+}  // namespace Test
+
+#endif  // TEST_BATCHED_HOUSEHOLDER_COMMON_HPP

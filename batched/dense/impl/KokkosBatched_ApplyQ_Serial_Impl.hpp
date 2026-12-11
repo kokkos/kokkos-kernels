@@ -35,15 +35,16 @@ KOKKOS_INLINE_FUNCTION int SerialApplyQ<Side::Left, Trans::NoTranspose, Algo::Ap
     Kokkos::printf("KokkosBatched::SerialApplyQ::invoke: w must have a contiguous span.");
     return 1;
   }
-  if (A.extent_int(1) != t.extent_int(0)) {
-    Kokkos::printf("KokkosBatched::SerialApplyQ::invoke: A.extent(1) is different from t.extent(0).");
+  // A = QR stores min(A.extent(0), A.extent(1)) reflectors
+  if (t.extent_int(0) < Kokkos::min(A.extent_int(0), A.extent_int(1))) {
+    Kokkos::printf("KokkosBatched::SerialApplyQ::invoke: t.extent(0) is less than min(A.extent(0), A.extent(1)).");
     return 1;
   }
 #endif
+  const int k = Kokkos::min(A.extent_int(0), A.extent_int(1));
 
-  return SerialApplyQ_LeftForwardInternal::invoke(B.extent(0), B.extent(1), A.extent(1), A.data(), A.stride(0),
-                                                  A.stride(1), t.data(), t.stride(0), B.data(), B.stride(0),
-                                                  B.stride(1), w.data());
+  return SerialApplyQ_LeftForwardInternal::invoke(B.extent(0), B.extent(1), k, A.data(), A.stride(0), A.stride(1),
+                                                  t.data(), t.stride(0), B.data(), B.stride(0), B.stride(1), w.data());
 }
 
 template <>
@@ -67,15 +68,16 @@ KOKKOS_INLINE_FUNCTION int SerialApplyQ<Side::Left, Trans::Transpose, Algo::Appl
     Kokkos::printf("KokkosBatched::SerialApplyQ::invoke: w must have a contiguous span.");
     return 1;
   }
-  if (A.extent_int(1) != t.extent_int(0)) {
-    Kokkos::printf("KokkosBatched::SerialApplyQ::invoke: A.extent(1) is different from t.extent(0).");
+  // A = QR stores min(A.extent(0), A.extent(1)) reflectors
+  if (t.extent_int(0) < Kokkos::min(A.extent_int(0), A.extent_int(1))) {
+    Kokkos::printf("KokkosBatched::SerialApplyQ::invoke: t.extent(0) is less than min(A.extent(0), A.extent(1)).");
     return 1;
   }
 #endif
+  const int k = Kokkos::min(A.extent_int(0), A.extent_int(1));
 
-  return SerialApplyQ_LeftBackwardInternal::invoke(B.extent(0), B.extent(1), A.extent(1), A.data(), A.stride(0),
-                                                   A.stride(1), t.data(), t.stride(0), B.data(), B.stride(0),
-                                                   B.stride(1), w.data());
+  return SerialApplyQ_LeftBackwardInternal::invoke(B.extent(0), B.extent(1), k, A.data(), A.stride(0), A.stride(1),
+                                                   t.data(), t.stride(0), B.data(), B.stride(0), B.stride(1), w.data());
 }
 
 template <>
@@ -99,15 +101,16 @@ KOKKOS_INLINE_FUNCTION int SerialApplyQ<Side::Right, Trans::NoTranspose, Algo::A
     Kokkos::printf("KokkosBatched::SerialApplyQ::invoke: w must have a contiguous span.");
     return 1;
   }
-  if (A.extent_int(1) != t.extent_int(0)) {
-    Kokkos::printf("KokkosBatched::SerialApplyQ::invoke: A.extent(1) is different from t.extent(0).");
+  // A = QR stores min(A.extent(0), A.extent(1)) reflectors
+  if (t.extent_int(0) < Kokkos::min(A.extent_int(0), A.extent_int(1))) {
+    Kokkos::printf("KokkosBatched::SerialApplyQ::invoke: t.extent(0) is less than min(A.extent(0), A.extent(1)).");
     return 1;
   }
 #endif
+  const int k = Kokkos::min(A.extent_int(0), A.extent_int(1));
 
-  return SerialApplyQ_RightForwardInternal::invoke(B.extent(0), B.extent(1), A.extent(1), A.data(), A.stride(0),
-                                                   A.stride(1), t.data(), t.stride(0), B.data(), B.stride(0),
-                                                   B.stride(1), w.data());
+  return SerialApplyQ_RightForwardInternal::invoke(B.extent(0), B.extent(1), k, A.data(), A.stride(0), A.stride(1),
+                                                   t.data(), t.stride(0), B.data(), B.stride(0), B.stride(1), w.data());
 }
 
 template <>
@@ -131,15 +134,17 @@ KOKKOS_INLINE_FUNCTION int SerialApplyQ<Side::Right, Trans::Transpose, Algo::App
     Kokkos::printf("KokkosBatched::SerialApplyQ::invoke: w must have a contiguous span.");
     return 1;
   }
-  if (A.extent_int(1) != t.extent_int(0)) {
-    Kokkos::printf("KokkosBatched::SerialApplyQ::invoke: A.extent(1) is different from t.extent(0).");
+  // A = QR stores min(A.extent(0), A.extent(1)) reflectors
+  if (t.extent_int(0) < Kokkos::min(A.extent_int(0), A.extent_int(1))) {
+    Kokkos::printf("KokkosBatched::SerialApplyQ::invoke: t.extent(0) is less than min(A.extent(0), A.extent(1)).");
     return 1;
   }
 #endif
+  const int k = Kokkos::min(A.extent_int(0), A.extent_int(1));
 
-  return SerialApplyQ_RightBackwardInternal::invoke(B.extent(0), B.extent(1), A.extent(1), A.data(), A.stride(0),
-                                                    A.stride(1), t.data(), t.stride(0), B.data(), B.stride(0),
-                                                    B.stride(1), w.data());
+  return SerialApplyQ_RightBackwardInternal::invoke(B.extent(0), B.extent(1), k, A.data(), A.stride(0), A.stride(1),
+                                                    t.data(), t.stride(0), B.data(), B.stride(0), B.stride(1),
+                                                    w.data());
 }
 
 }  // namespace KokkosBatched

@@ -6,10 +6,8 @@
 /// \author Kyungjoo Kim (kyukim@sandia.gov)
 
 #include "KokkosBatched_Util.hpp"
-#include "KokkosBlas_util.hpp"
 
 #include "KokkosBatched_FindAmax_Internal.hpp"
-#include "KokkosBatched_Dot.hpp"
 #include "KokkosBatched_ApplyPivot_Internal.hpp"
 
 #include "KokkosBatched_Householder_TeamVector_Internal.hpp"
@@ -23,15 +21,39 @@ namespace KokkosBatched {
 ///
 /// this impl follows the flame interface of householder transformation
 ///
+/// Column norms are kept as real magnitudes (|a|^2 summed) so that the pivot search can order them and the
+/// rank test can compare them, also for complex scalars.
+struct TeamVectorColumnNormsSquaredInternal {
+  template <typename MemberType, typename ValueType, typename MagnitudeType>
+  KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, const int m, const int n,
+                                           const ValueType *KOKKOS_RESTRICT A, const int as0, const int as1,
+                                           /* */ MagnitudeType *KOKKOS_RESTRICT norm, const int ns0) {
+    using ats = KokkosKernels::ArithTraits<ValueType>;
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(member, n), [&](const int &j) {
+      const ValueType *KOKKOS_RESTRICT A_at_j = A + j * as1;
+      MagnitudeType t(0);
+      Kokkos::parallel_reduce(
+          Kokkos::ThreadVectorRange(member, m),
+          [&](const int &i, MagnitudeType &update) {
+            const ValueType a = A_at_j[i * as0];
+            update += Kokkos::real(ats::conj(a) * a);
+          },
+          t);
+      Kokkos::single(Kokkos::PerThread(member), [&]() { norm[j * ns0] = t; });
+    });
+    return 0;
+  }
+};
+
 struct TeamVectorUpdateColumnNormsInternal {
-  template <typename MemberType, typename ValueType>
+  template <typename MemberType, typename ValueType, typename MagnitudeType>
   KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, const int n, const ValueType *KOKKOS_RESTRICT a,
                                            const int as0,
-                                           /* */ ValueType *KOKKOS_RESTRICT norm, const int ns0) {
+                                           /* */ MagnitudeType *KOKKOS_RESTRICT norm, const int ns0) {
     using ats = KokkosKernels::ArithTraits<ValueType>;
     Kokkos::parallel_for(Kokkos::TeamVectorRange(member, n), [&](const int &j) {
       const int idx_a = j * as0, idx_n = j * ns0;
-      norm[idx_n] -= ats::conj(a[idx_a]) * a[idx_a];
+      norm[idx_n] -= Kokkos::real(ats::conj(a[idx_a]) * a[idx_a]);
     });
     return 0;
   }
@@ -50,6 +72,7 @@ struct TeamVectorQR_WithColumnPivotingInternal {
     using value_type = ValueType;
     using int_type   = IntType;
     using ats        = KokkosKernels::ArithTraits<value_type>;
+    using mag_type   = typename ats::mag_type;
 
     /// Given a matrix A, it computes QR decomposition of the matrix
     ///  - t is to store tau and w is for workspace
@@ -66,14 +89,17 @@ struct TeamVectorQR_WithColumnPivotingInternal {
     Partition1x2<int_type> p_part1x2(ps0);
     Partition1x3<int_type> p_part1x3(ps0);
 
-    Partition1x2<value_type> norm_part1x2(1);
-    Partition1x3<value_type> norm_part1x3(1);
+    Partition1x2<mag_type> norm_part1x2(1);
+    Partition1x3<mag_type> norm_part1x3(1);
 
     // loop size
     const int min_mn = m < n ? m : n;
 
-    // workspace (norm and householder application, 2*max(m,n) is needed)
-    value_type *norm = w;
+    // workspace (norm and householder application, 2*max(m,n) is needed); the real column norms live in the
+    // first n value_type slots of w, which hold at least n mag_type values
+    static_assert(sizeof(mag_type) <= sizeof(value_type) && alignof(value_type) % alignof(mag_type) == 0,
+                  "KokkosBatched::TeamVectorQR_WithColumnPivotingInternal: cannot store mag_type norms in w");
+    mag_type *norm = reinterpret_cast<mag_type *>(w);
     w += n;
 
     // initial partition of A where ATL has a zero dimension
@@ -83,14 +109,14 @@ struct TeamVectorQR_WithColumnPivotingInternal {
     p_part1x2.partWithAL(p, n, 0);
     norm_part1x2.partWithAL(norm, n, 0);
 
-    // compute initial column norms (replaced by dot product)
-    Impl::TeamVectorDotInternal::invoke(member, KokkosBlas::Impl::OpConj(), m, n, A, as0, as1, A, as0, as1, norm, 1);
+    // compute initial column norms
+    TeamVectorColumnNormsSquaredInternal::invoke(member, m, n, A, as0, as1, norm, 1);
     member.team_barrier();
 
     const bool finish_when_rank_found = (matrix_rank == -1);
 
     matrix_rank = min_mn;
-    value_type max_diag(0);
+    mag_type max_diag(0);
     for (int m_atl = 0; m_atl < min_mn; ++m_atl) {
       const int n_AR = n - m_atl;
 
@@ -122,14 +148,14 @@ struct TeamVectorQR_WithColumnPivotingInternal {
       member.team_barrier();
 
       // left apply householder to A22
-      TeamVectorApplyLeftHouseholderInternal::invoke(member, m_A22, n_A22, tau, A_part3x3.A21, as0, A_part3x3.A12, as1,
-                                                     A_part3x3.A22, as0, as1, w);
+      TeamVectorApplyLeftHouseholderInternal<Trans::Transpose>::invoke(member, m_A22, n_A22, tau, A_part3x3.A21, as0,
+                                                                       A_part3x3.A12, as1, A_part3x3.A22, as0, as1, w);
       member.team_barrier();
 
       // break condition
       if (matrix_rank == min_mn) {
         if (m_atl == 0) max_diag = ats::abs(A[0]);
-        const value_type val_diag = ats::abs(A_part3x3.A11[0]), threshold(10 * max_diag * ats::epsilon());
+        const mag_type val_diag = ats::abs(A_part3x3.A11[0]), threshold(10 * max_diag * ats::epsilon());
         if (val_diag < threshold) {
           matrix_rank = m_atl;
           if (finish_when_rank_found) break;

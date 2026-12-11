@@ -12,8 +12,8 @@
 namespace KokkosBatched {
 
 ///
-/// Serial Internal Impl
-/// ====================
+/// TeamVector Internal Impl
+/// ========================
 ///
 /// this impl follows the flame interface of householder transformation
 ///
@@ -25,7 +25,7 @@ struct TeamVectorQR_Internal {
                                            /* */ ValueType *A, const int as0, const int as1,
                                            /* */ ValueType *t, const int ts,
                                            /* */ ValueType *w) {
-    typedef ValueType value_type;
+    using value_type = ValueType;
 
     /// Given a matrix A, it computes QR decomposition of the matrix
     ///  - t is to store tau and w is for workspace
@@ -41,7 +41,7 @@ struct TeamVectorQR_Internal {
     A_part2x2.partWithATL(A, m, n, 0, 0);
     t_part2x1.partWithAT(t, m, 0);
 
-    for (int m_atl = 0; m_atl < m; ++m_atl) {
+    for (int m_atl = 0; m_atl < Kokkos::min(m, n); ++m_atl) {
       // part 2x2 into 3x3
       A_part3x3.partWithABR(A_part2x2, 1, 1);
       const int m_A22 = m - m_atl - 1;
@@ -57,8 +57,8 @@ struct TeamVectorQR_Internal {
       member.team_barrier();
 
       // left apply householder to A22
-      TeamVectorApplyLeftHouseholderInternal::invoke(member, m_A22, n_A22, tau, A_part3x3.A21, as0, A_part3x3.A12, as1,
-                                                     A_part3x3.A22, as0, as1, w);
+      TeamVectorApplyLeftHouseholderInternal<Trans::Transpose>::invoke(member, m_A22, n_A22, tau, A_part3x3.A21, as0,
+                                                                       A_part3x3.A12, as1, A_part3x3.A22, as0, as1, w);
       member.team_barrier();
       /// -----------------------------------------------------
       A_part2x2.mergeToATL(A_part3x3);
