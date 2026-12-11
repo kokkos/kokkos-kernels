@@ -4,14 +4,11 @@
 #include <Kokkos_Core.hpp>
 #include <KokkosBlas1_dot.hpp>
 #include <KokkosKernels_TestUtils.hpp>
-#if defined(KOKKOSKERNELS_ENABLE_TPL_CUBLAS)
 #include <KokkosBlas_tpl_spec.hpp>
-#endif
 
 // Runs KokkosBlas::dot (cuBLAS TPL when enabled) on an execution space
 // instance bound to each available CUDA device, while a different device is
 // current, and checks that the right per-device handle is used.
-#if defined(KOKKOS_ENABLE_CUDA)
 namespace Test {
 
 TEST_F(TestCategory, blas1_dot_multi_gpu) {
@@ -71,4 +68,3 @@ TEST_F(TestCategory, blas1_dot_multi_gpu) {
 }
 
 }  // namespace Test
-#endif
