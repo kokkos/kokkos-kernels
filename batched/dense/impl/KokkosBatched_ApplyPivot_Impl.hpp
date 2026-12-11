@@ -65,8 +65,8 @@ struct TeamVectorApplyPivot<MemberType, Side::Right, Direct::Forward> {
   template <typename PivViewType, typename AViewType>
   KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, const PivViewType &piv, const AViewType &A) {
     if (AViewType::rank == 1) {
-      const int plen = piv.extent(0), as0 = A.stride(0);
-      TeamVectorApplyPivotVectorForwardInternal ::invoke(member, plen, piv.data(), A.data(), as0);
+      const int plen = piv.extent(0), ps0 = piv.stride(0), as0 = A.stride(0);
+      TeamVectorApplyPivotVectorForwardInternal ::invoke(member, plen, piv.data(), ps0, A.data(), as0);
     } else if (AViewType::rank == 2) {
       // column permutation
       const int plen = piv.extent(0), ps = piv.stride(0), m = A.extent(0), as0 = A.stride(0), as1 = A.stride(1);
@@ -127,8 +127,8 @@ struct TeamVectorApplyPivot<MemberType, Side::Right, Direct::Backward> {
   template <typename PivViewType, typename AViewType>
   KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, const PivViewType &piv, const AViewType &A) {
     if (AViewType::rank == 1) {
-      const int plen = piv.extent(0), as0 = A.stride(0);
-      TeamVectorApplyPivotVectorBackwardInternal ::invoke(member, plen, piv.data(), A.data(), as0);
+      const int plen = piv.extent(0), ps0 = piv.stride(0), as0 = A.stride(0);
+      TeamVectorApplyPivotVectorBackwardInternal ::invoke(member, plen, piv.data(), ps0, A.data(), as0);
     } else if (AViewType::rank == 2) {
       // column permutation
       const int plen = piv.extent(0), ps = piv.stride(0), m = A.extent(0), as0 = A.stride(0), as1 = A.stride(1);

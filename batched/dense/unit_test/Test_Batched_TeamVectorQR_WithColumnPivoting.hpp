@@ -23,16 +23,17 @@ template <typename DeviceType, typename MatrixViewType, typename VectorViewType,
           typename WorkViewType, typename AlgoTagType>
 struct Functor_TestBatchedTeamVectorQR_WithColumnPivoting {
   using execution_space = typename DeviceType::execution_space;
-  MatrixViewType _a;
+  MatrixViewType _a, _c;
   VectorViewType _x, _b, _t;
   PivotViewType _p;
   WorkViewType _w;
 
   KOKKOS_INLINE_FUNCTION
-  Functor_TestBatchedTeamVectorQR_WithColumnPivoting(const MatrixViewType &a, const VectorViewType &x,
-                                                     const VectorViewType &b, const VectorViewType &t,
-                                                     const PivotViewType &p, const WorkViewType &w)
-      : _a(a), _x(x), _b(b), _t(t), _p(p), _w(w) {}
+  Functor_TestBatchedTeamVectorQR_WithColumnPivoting(const MatrixViewType &a, const MatrixViewType &c,
+                                                     const VectorViewType &x, const VectorViewType &b,
+                                                     const VectorViewType &t, const PivotViewType &p,
+                                                     const WorkViewType &w)
+      : _a(a), _c(c), _x(x), _b(b), _t(t), _p(p), _w(w) {}
 
   template <typename MemberType>
   KOKKOS_INLINE_FUNCTION void operator()(const MemberType &member) const {
@@ -41,6 +42,7 @@ struct Functor_TestBatchedTeamVectorQR_WithColumnPivoting {
 
     const int k = member.league_rank();
     auto aa     = Kokkos::subview(_a, k, Kokkos::ALL(), Kokkos::ALL());
+    auto cc     = Kokkos::subview(_c, k, Kokkos::ALL(), Kokkos::ALL());
     auto bb     = Kokkos::subview(_b, k, Kokkos::ALL());
     auto xx     = Kokkos::subview(_x, k, Kokkos::ALL());
     auto tt     = Kokkos::subview(_t, k, Kokkos::ALL());
@@ -53,6 +55,10 @@ struct Functor_TestBatchedTeamVectorQR_WithColumnPivoting {
       aa(i, i) += add_this;
       xx(i) = i + 1;
     });
+    member.team_barrier();
+
+    /// cc = AA (kept to form the residual Q^H AA P - R)
+    TeamVectorCopy<MemberType, Trans::NoTranspose>::invoke(member, aa, cc);
     member.team_barrier();
 
     /// bb = AA*xx
@@ -81,6 +87,12 @@ struct Functor_TestBatchedTeamVectorQR_WithColumnPivoting {
     /// xx = P xx
     TeamVectorApplyPivot<MemberType, Side::Left, Direct::Backward>::invoke(member, pp, xx);
     member.team_barrier();
+
+    /// cc = Q^H (AA P), which should reproduce R
+    TeamVectorApplyPivot<MemberType, Side::Right, Direct::Forward>::invoke(member, pp, cc);
+    member.team_barrier();
+    TeamVectorApplyQ<MemberType, Side::Left, Trans::Transpose, Algo::ApplyQ::Unblocked>::invoke(member, aa, tt, cc, ww);
+    member.team_barrier();
   }
 
   inline void run() {
@@ -106,6 +118,7 @@ void impl_test_batched_qr_with_columnpivoting(const int N, const int BlkSize) {
   // const value_type one(1);
   /// randomized input testing views
   MatrixViewType a("a", N, BlkSize, BlkSize);
+  MatrixViewType c("c", N, BlkSize, BlkSize);
   VectorViewType x("x", N, BlkSize);
   VectorViewType b("b", N, BlkSize);
   VectorViewType t("t", N, BlkSize);
@@ -120,14 +133,18 @@ void impl_test_batched_qr_with_columnpivoting(const int N, const int BlkSize) {
   Kokkos::fence();
 
   Functor_TestBatchedTeamVectorQR_WithColumnPivoting<DeviceType, MatrixViewType, VectorViewType, PivotViewType,
-                                                     WorkViewType, AlgoTagType>(a, x, b, t, p, w)
+                                                     WorkViewType, AlgoTagType>(a, c, x, b, t, p, w)
       .run();
 
   Kokkos::fence();
 
   /// for comparison send it to host
   typename VectorViewType::host_mirror_type x_host = Kokkos::create_mirror_view(x);
+  typename MatrixViewType::host_mirror_type a_host = Kokkos::create_mirror_view(a);
+  typename MatrixViewType::host_mirror_type c_host = Kokkos::create_mirror_view(c);
   Kokkos::deep_copy(x_host, x);
+  Kokkos::deep_copy(a_host, a);
+  Kokkos::deep_copy(c_host, c);
 
   /// check x = 1; this eps is about 1e-14
   typedef typename ats::mag_type mag_type;
@@ -139,6 +156,20 @@ void impl_test_batched_qr_with_columnpivoting(const int N, const int BlkSize) {
       const mag_type diff = ats::abs(x_host(k, i) - value_type(i + 1));
       EXPECT_NEAR_KK(diff / sum, mag_type(0), eps);
       // printf("k = %d, i = %d, sum %e diff %e \n", k, i, sum, diff );
+    }
+  }
+
+  /// check Q^H (A P) = R, R being the upper triangle of the factored a
+  const value_type zero(0);
+  for (int k = 0; k < N; ++k) {
+    mag_type max_r(1);
+    for (int i = 0; i < BlkSize; ++i)
+      for (int j = i; j < BlkSize; ++j) max_r = Kokkos::max(max_r, ats::abs(a_host(k, i, j)));
+    for (int i = 0; i < BlkSize; ++i) {
+      for (int j = 0; j < BlkSize; ++j) {
+        const value_type r_ij = (i <= j ? a_host(k, i, j) : zero);
+        EXPECT_NEAR_KK(ats::abs(c_host(k, i, j) - r_ij), mag_type(0), eps * max_r);
+      }
     }
   }
 }
