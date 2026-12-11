@@ -43,6 +43,11 @@ struct Functor_TestBatchedTeamQR {
                             const mag_type tol_)
       : As(As_), Bs(Bs_), Qs(Qs_), Qts(Qts_), Is(Is_), taus(taus_), bs(bs_), ws(ws_), error(error_), tol(tol_) {}
 
+  // written as !(<= tol) so that a NaN/Inf residual counts as a mismatch
+  KOKKOS_INLINE_FUNCTION bool mismatch(const Scalar &actual, const Scalar &expected) const {
+    return !(Kokkos::abs(actual - expected) <= tol);
+  }
+
   template <typename MemberType, typename ViewType>
   KOKKOS_INLINE_FUNCTION static void set_identity(const MemberType &member, const ViewType &Q) {
     const int m = Q.extent_int(0), n = Q.extent_int(1);
@@ -108,9 +113,9 @@ struct Functor_TestBatchedTeamQR {
         Kokkos::TeamThreadRange(member, m * m),
         [&](const int ij, int &update) {
           const int i = ij / m, j = ij % m;
-          if (Kokkos::abs(Q(i, j) - KAT::conj(Qt(j, i))) > tol) ++update;
+          if (mismatch(Q(i, j), KAT::conj(Qt(j, i)))) ++update;
           const Scalar expected = (i == j) ? KAT::one() : KAT::zero();
-          if (Kokkos::abs(I(i, j) - expected) > tol) ++update;
+          if (mismatch(I(i, j), expected)) ++update;
         },
         lcl);
     err += lcl;
@@ -125,7 +130,7 @@ struct Functor_TestBatchedTeamQR {
         Kokkos::TeamThreadRange(member, m * m),
         [&](const int ij, int &update) {
           const int i = ij / m, j = ij % m;
-          if (Kokkos::abs(I(i, j) - Q(i, j)) > tol) ++update;
+          if (mismatch(I(i, j), Q(i, j))) ++update;
         },
         lcl);
     err += lcl;
@@ -138,7 +143,7 @@ struct Functor_TestBatchedTeamQR {
         [&](const int ij, int &update) {
           const int i = ij / m, j = ij % m;
           const Scalar expected = (i == j) ? KAT::one() : KAT::zero();
-          if (Kokkos::abs(I(i, j) - expected) > tol) ++update;
+          if (mismatch(I(i, j), expected)) ++update;
         },
         lcl);
     err += lcl;
@@ -152,7 +157,7 @@ struct Functor_TestBatchedTeamQR {
         [&](const int ij, int &update) {
           const int i = ij / n, j = ij % n;
           const Scalar expected = (i <= j) ? A(i, j) : KAT::zero();
-          if (Kokkos::abs(B(i, j) - expected) > tol) ++update;
+          if (mismatch(B(i, j), expected)) ++update;
         },
         lcl);
     err += lcl;
@@ -165,7 +170,7 @@ struct Functor_TestBatchedTeamQR {
         Kokkos::TeamThreadRange(member, m),
         [&](const int i, int &update) {
           const Scalar expected = (i == 0) ? A(0, 0) : KAT::zero();
-          if (Kokkos::abs(b(i) - expected) > tol) ++update;
+          if (mismatch(b(i), expected)) ++update;
         },
         lcl);
     err += lcl;
@@ -180,7 +185,7 @@ struct Functor_TestBatchedTeamQR {
     Kokkos::parallel_reduce(
         Kokkos::TeamThreadRange(member, m),
         [&](const int i, int &update) {
-          if (Kokkos::abs(b(i) - Q(0, i)) > tol) ++update;
+          if (mismatch(b(i), Q(0, i))) ++update;
         },
         lcl);
     err += lcl;
@@ -192,7 +197,7 @@ struct Functor_TestBatchedTeamQR {
         Kokkos::TeamThreadRange(member, m),
         [&](const int i, int &update) {
           const Scalar expected = (i == 0) ? KAT::one() : KAT::zero();
-          if (Kokkos::abs(b(i) - expected) > tol) ++update;
+          if (mismatch(b(i), expected)) ++update;
         },
         lcl);
     err += lcl;
