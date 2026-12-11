@@ -167,8 +167,8 @@ struct TeamVectorApplyQ_RightForwardInternal {
       const int n_B2 = n - n_A0 - 1;
       /// -----------------------------------------------------
       // right apply householder to partitioned B1 and B2
-      TeamVectorApplyRightHouseholderInternal::invoke(member, m, n_B2, tau, A_part3x3.A21, as0, B_part1x3.A1, bs0,
-                                                      B_part1x3.A2, bs0, bs1, w);
+      TeamVectorApplyRightHouseholderInternal<Trans::NoTranspose>::invoke(member, m, n_B2, tau, A_part3x3.A21, as0,
+                                                                          B_part1x3.A1, bs0, B_part1x3.A2, bs0, bs1, w);
       member.team_barrier();
       /// -----------------------------------------------------
       A_part2x2.mergeToATL(A_part3x3);
@@ -187,7 +187,6 @@ struct TeamVectorApplyQ_RightBackwardInternal {
                                            /* */ ValueType *B, const int bs0, const int bs1,
                                            /* */ ValueType *w) {
     using value_type = ValueType;
-    using KAT        = KokkosKernels::ArithTraits<value_type>;
 
     /// Given a matrix A that includes a series of householder vectors,
     /// it applies a unitary matrix Q to B from right with transpose
@@ -216,14 +215,14 @@ struct TeamVectorApplyQ_RightBackwardInternal {
       // part 2x2 into 3x3
       A_part3x3.partWithATL(A_part2x2, 1, 1);
       t_part3x1.partWithAT(t_part2x1, 1);
-      const value_type tau = KAT::conj(*t_part3x1.A1);
+      value_type *tau = t_part3x1.A1;
 
       B_part1x3.partWithAL(B_part1x2, 1);
       const int n_B2 = n - n_A0 - 1;
       /// -----------------------------------------------------
       // right apply transposed householder to partitioned B1 and B2
-      TeamVectorApplyRightHouseholderInternal::invoke(member, m, n_B2, &tau, A_part3x3.A21, as0, B_part1x3.A1, bs0,
-                                                      B_part1x3.A2, bs0, bs1, w);
+      TeamVectorApplyRightHouseholderInternal<Trans::Transpose>::invoke(member, m, n_B2, tau, A_part3x3.A21, as0,
+                                                                        B_part1x3.A1, bs0, B_part1x3.A2, bs0, bs1, w);
       member.team_barrier();
       /// -----------------------------------------------------
       A_part2x2.mergeToABR(A_part3x3);

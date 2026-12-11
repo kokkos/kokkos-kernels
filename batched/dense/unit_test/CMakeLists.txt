@@ -113,7 +113,8 @@ set(BATCHED_DLA_SPLIT_GROUPS
   SerialLacgv
   SerialGbtrf
   SerialGbtrs
-  SerialHouseholder)
+  SerialHouseholder
+  TeamVectorHouseholder)
 
 # Generate one shim .cpp per (BACKEND, GROUP) into ${CMAKE_CURRENT_BINARY_DIR}
 # and return the list in OUT_VAR.  Each shim mimics the hand-written pattern

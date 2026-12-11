@@ -166,7 +166,7 @@ struct SerialSVDInternal {
             As0, As1, work);
       }
       if (U) {
-        KokkosBatched::SerialApplyRightHouseholderInternal::invoke<value_type>(
+        KokkosBatched::SerialApplyRightHouseholderInternal<Trans::NoTranspose>::invoke<value_type>(
             m, m - i - 1, &tau, &SVDIND(A, i + 1, i), As0, &SVDIND(U, 0, i), Us0, &SVDIND(U, 0, i + 1), Us0, Us1, work);
       }
       // Zero out A subdiag explicitly (NOTE: may not be necessary...)
@@ -178,7 +178,7 @@ struct SerialSVDInternal {
         KokkosBatched::SerialLeftHouseholderInternal::invoke<value_type>(n - i - 2, &SVDIND(A, i, i + 1),
                                                                          &SVDIND(A, i, i + 2), As1, &tau);
         if (m - i > 1) {
-          KokkosBatched::SerialApplyRightHouseholderInternal::invoke<value_type>(
+          KokkosBatched::SerialApplyRightHouseholderInternal<Trans::NoTranspose>::invoke<value_type>(
               m - i - 1, n - i - 2, &tau, &SVDIND(A, i, i + 2), As1, &SVDIND(A, i + 1, i + 1), As0,
               &SVDIND(A, i + 1, i + 2), As0, As1, work);
         }

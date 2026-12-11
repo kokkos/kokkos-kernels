@@ -72,6 +72,7 @@ struct TeamVectorApplyLeftHouseholderInternal {
   }
 };
 
+template <typename ArgTrans = Trans::NoTranspose>
 struct TeamVectorApplyRightHouseholderInternal {
   template <typename MemberType, typename ValueType>
   KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, const int m, const int n, const ValueType *tau,
@@ -85,9 +86,10 @@ struct TeamVectorApplyRightHouseholderInternal {
     /// a1 m x 1
     /// A2 m x n
 
-    // apply a single householder transform H from the right to a column vector a1
-    // and a matrix A2
-    const value_type inv_tau = KAT::one() / *tau;
+    // apply a single householder transform H (or H^H for Trans::Transpose) from the right
+    // to a column vector a1 and a matrix A2
+    const value_type inv_tau =
+        std::is_same_v<Trans::Transpose, ArgTrans> ? KAT::one() / KAT::conj(*tau) : KAT::one() / *tau;
 
     // compute the followings:
     // a1 -= inv(tau)(a1 + A2 u2)

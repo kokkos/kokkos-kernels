@@ -8,6 +8,7 @@
 #include "KokkosBatched_Householder_Decl.hpp"
 #include "KokkosBatched_ApplyHouseholder_Decl.hpp"
 #include "KokkosKernels_TestUtils.hpp"
+#include "Test_Batched_Householder_Common.hpp"
 
 using namespace KokkosBatched;
 
@@ -125,21 +126,29 @@ void test_Householder_analytic_cplx() {
 }  // namespace Test
 
 #if defined(KOKKOSKERNELS_INST_FLOAT)
-TEST_F(TestCategory, serial_householder_float) { ::Test::test_Householder_analytic_real<TestDevice, float>(); }
+TEST_F(TestCategory, serial_householder_float) {
+  ::Test::test_Householder_analytic_real<TestDevice, float>();
+  ::Test::Householder::test_batched_householder<TestDevice, float, KokkosBatched::Mode::Serial>();
+}
 #endif
 
 #if defined(KOKKOSKERNELS_INST_DOUBLE)
-TEST_F(TestCategory, serial_householder_double) { ::Test::test_Householder_analytic_real<TestDevice, double>(); }
+TEST_F(TestCategory, serial_householder_double) {
+  ::Test::test_Householder_analytic_real<TestDevice, double>();
+  ::Test::Householder::test_batched_householder<TestDevice, double, KokkosBatched::Mode::Serial>();
+}
 #endif
 
 #if defined(KOKKOSKERNELS_INST_COMPLEX_FLOAT)
 TEST_F(TestCategory, serial_householder_cplx_float) {
   ::Test::test_Householder_analytic_cplx<TestDevice, Kokkos::complex<float>>();
+  ::Test::Householder::test_batched_householder<TestDevice, Kokkos::complex<float>, KokkosBatched::Mode::Serial>();
 }
 #endif
 
 #if defined(KOKKOSKERNELS_INST_COMPLEX_DOUBLE)
 TEST_F(TestCategory, serial_householder_cplx_double) {
   ::Test::test_Householder_analytic_cplx<TestDevice, Kokkos::complex<double>>();
+  ::Test::Householder::test_batched_householder<TestDevice, Kokkos::complex<double>, KokkosBatched::Mode::Serial>();
 }
 #endif
