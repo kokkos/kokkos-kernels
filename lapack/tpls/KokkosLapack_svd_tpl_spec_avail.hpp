@@ -52,6 +52,27 @@ KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_LAPACK(Kokkos::complex<double>, Kokkos::LayoutLe
 
 #endif  // KOKKOSKERNELS_ENABLE_TPL_LAPACK || KOKKOSKERNELS_ENABLE_TPL_MKL
 
+// ONEMKL
+#if defined(KOKKOSKERNELS_ENABLE_TPL_MKL) && defined(KOKKOS_ENABLE_SYCL)
+#define KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(SCALAR, LAYOUT, MEMSPACE)                                               \
+  template <>                                                                                                          \
+  struct svd_tpl_spec_avail<                                                                                           \
+      Kokkos::SYCL,                                                                                                    \
+      Kokkos::View<SCALAR**, LAYOUT, Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<KokkosKernels::ArithTraits<SCALAR>::mag_type*, Kokkos::LayoutLeft,                                  \
+                   Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                   \
+      Kokkos::View<SCALAR**, LAYOUT, Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<SCALAR**, LAYOUT, Kokkos::Device<Kokkos::SYCL, MEMSPACE>,                                           \
+                   Kokkos::MemoryTraits<Kokkos::Unmanaged>>> {                                                         \
+    enum : bool { value = true };                                                                                      \
+  };
+
+KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(float, Kokkos::LayoutLeft, Kokkos::SYCLDeviceUSMSpace)
+KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(double, Kokkos::LayoutLeft, Kokkos::SYCLDeviceUSMSpace)
+KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(Kokkos::complex<float>, Kokkos::LayoutLeft, Kokkos::SYCLDeviceUSMSpace)
+KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(Kokkos::complex<double>, Kokkos::LayoutLeft, Kokkos::SYCLDeviceUSMSpace)
+#endif  // KOKKOSKERNELS_ENABLE_TPL_MKL && KOKKOS_ENABLE_SYCL
+
 // CUSOLVER
 #ifdef KOKKOSKERNELS_ENABLE_TPL_CUSOLVER
 #define KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_CUSOLVER(SCALAR, LAYOUT, MEMSPACE)                                             \
