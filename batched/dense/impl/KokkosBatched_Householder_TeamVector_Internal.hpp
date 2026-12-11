@@ -41,8 +41,9 @@ struct TeamVectorLeftHouseholderInternal {
         },
         norm_x2_square);
 
-    /// if norm_x2 is zero, return with trivial values
-    if (norm_x2_square == zero) {
+    /// if norm_x2 is zero and chi1 is real, H = diag(-1, 1, ..., 1) (u = e1, tau = 1/2) already yields the real
+    /// alpha = -chi1; a non-real chi1 must go through the general formula below so that alpha is real
+    if (norm_x2_square == zero && Kokkos::imag(*chi1) == zero) {
       Kokkos::single(Kokkos::PerTeam(member), [&]() {
         *chi1 = -(*chi1);
         *tau  = half * KAT::one();

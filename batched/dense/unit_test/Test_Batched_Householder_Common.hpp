@@ -101,7 +101,7 @@ struct Functor_TestBatchedHouseholder {
 };
 
 template <typename DeviceType, typename Scalar, typename ArgMode>
-void impl_test_batched_householder(const int m, const int n) {
+void impl_test_batched_householder(const int m, const int n, const bool zero_tail) {
   using execution_space = typename DeviceType::execution_space;
   using VecViewType     = Kokkos::View<Scalar *, DeviceType>;
   using MatViewType     = Kokkos::View<Scalar **, DeviceType>;
@@ -124,8 +124,14 @@ void impl_test_batched_householder(const int m, const int n) {
   auto A_h  = Kokkos::create_mirror_view(A);
   auto xl_h = Kokkos::create_mirror_view(xl);
   auto xr_h = Kokkos::create_mirror_view(xr);
-  for (int i = 0; i < m; ++i) xl_h(i) = make_scalar(i + 1, 2 * i + 1);
-  for (int j = 0; j < n; ++j) xr_h(j) = make_scalar(2 - j, j + 1);
+  // zero_tail keeps the non-real chi1 but zeroes x(1:), which must still produce a real beta
+  for (int i = 0; i < m; ++i) xl_h(i) = (zero_tail && i > 0) ? KAT::zero() : make_scalar(i + 1, 2 * i + 1);
+  for (int j = 0; j < n; ++j) xr_h(j) = (zero_tail && j > 0) ? KAT::zero() : make_scalar(2 - j, j + 1);
+  mag_type norm_xl = 0, norm_xr = 0;
+  for (int i = 0; i < m; ++i) norm_xl += KAT::abs(xl_h(i)) * KAT::abs(xl_h(i));
+  for (int j = 0; j < n; ++j) norm_xr += KAT::abs(xr_h(j)) * KAT::abs(xr_h(j));
+  norm_xl = Kokkos::sqrt(norm_xl);
+  norm_xr = Kokkos::sqrt(norm_xr);
   for (int i = 0; i < m; ++i)
     for (int j = 0; j < n; ++j) A_h(i, j) = make_scalar(i + 1 + 0.25 * j, 0.5 * (i - j));
   Kokkos::deep_copy(xl, xl_h);
@@ -160,6 +166,12 @@ void impl_test_batched_householder(const int m, const int n) {
   auto ur               = [&](const int j) { return j == 0 ? KAT::one() : xr_h(j); };
   const Scalar inv_taul = KAT::one() / taul_h(0), inv_taur = KAT::one() / taur_h(0);
 
+  // beta = x(0) after the reduction must be real with |beta| = ||x_orig|| (LAPACK convention, R real-diagonal)
+  EXPECT_NEAR_KK(Kokkos::imag(xl_h(0)), mag_type(0), tol);
+  EXPECT_NEAR_KK(KAT::abs(xl_h(0)), norm_xl, tol);
+  EXPECT_NEAR_KK(Kokkos::imag(xr_h(0)), mag_type(0), tol);
+  EXPECT_NEAR_KK(KAT::abs(xr_h(0)), norm_xr, tol);
+
   // y = Hl^H xl_orig = beta e1
   for (int i = 0; i < m; ++i) EXPECT_NEAR_KK(y_h(i), i == 0 ? xl_h(0) : KAT::zero(), tol);
 
@@ -188,9 +200,10 @@ void impl_test_batched_householder(const int m, const int n) {
 
 template <typename DeviceType, typename Scalar, typename ArgMode>
 void test_batched_householder() {
-  // {m, n}: includes the degenerate length-1 reflector (zero-norm branch) on each side
-  constexpr int cases[][2] = {{1, 1}, {1, 4}, {4, 1}, {2, 3}, {5, 5}, {9, 6}};
-  for (const auto &c : cases) impl_test_batched_householder<DeviceType, Scalar, ArgMode>(c[0], c[1]);
+  // {m, n, zero_tail}: includes the degenerate length-1 reflector on each side and longer zero-tail reflectors,
+  // both of which exercise the zero-norm branch with a non-real chi1 for complex scalars
+  constexpr int cases[][3] = {{1, 1, 0}, {1, 4, 0}, {4, 1, 0}, {2, 3, 0}, {5, 5, 0}, {9, 6, 0}, {3, 2, 1}, {6, 5, 1}};
+  for (const auto &c : cases) impl_test_batched_householder<DeviceType, Scalar, ArgMode>(c[0], c[1], c[2] != 0);
 }
 
 }  // namespace Householder
