@@ -91,9 +91,9 @@ struct TeamVectorApplyRightHouseholderInternal {
     // apply a single householder transform H (or H^H for Trans::Transpose) from the right
     // to a column vector a1 and a matrix A2
     const value_type inv_tau =
-      (std::is_same_v<Trans::Transpose, ArgTrans> || std::is_same_v<Trans::ConjTranspose, ArgTrans>)
-      ? KAT::one() / KAT::conj(*tau)
-      : KAT::one() / *tau;
+        (std::is_same_v<Trans::Transpose, ArgTrans> || std::is_same_v<Trans::ConjTranspose, ArgTrans>)
+            ? KAT::one() / KAT::conj(*tau)
+            : KAT::one() / *tau;
 
     // compute the followings:
     // a1 -= inv(tau)(a1 + A2 u2)
