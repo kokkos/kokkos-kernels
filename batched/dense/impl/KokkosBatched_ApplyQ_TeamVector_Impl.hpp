@@ -62,6 +62,7 @@ struct TeamVectorApplyQ<MemberType, Side::Left, Trans::NoTranspose, Algo::ApplyQ
     if (B.size() == 0) return 0;
 
     constexpr size_t B_rank = BViewType::rank();
+    // a rank-1 B is the m-by-1 column vector b, so Q * b is well-defined
     const size_t B_extent_1 = B_rank == 1 ? 1 : B.extent(1);
     const size_t B_stride_1 = B_rank == 1 ? 1 : B.stride(1);
     const int k             = Kokkos::min(A.extent_int(0), A.extent_int(1));
@@ -83,6 +84,7 @@ struct TeamVectorApplyQ<MemberType, Side::Left, Trans::Transpose, Algo::ApplyQ::
     if (B.size() == 0) return 0;
 
     constexpr size_t B_rank = BViewType::rank();
+    // a rank-1 B is the m-by-1 column vector b, so Q * b is well-defined
     const size_t B_extent_1 = B_rank == 1 ? 1 : B.extent(1);
     const size_t B_stride_1 = B_rank == 1 ? 1 : B.stride(1);
     const int k             = Kokkos::min(A.extent_int(0), A.extent_int(1));
@@ -104,12 +106,15 @@ struct TeamVectorApplyQ<MemberType, Side::Right, Trans::NoTranspose, Algo::Apply
     if (B.size() == 0) return 0;
 
     constexpr size_t B_rank = BViewType::rank();
-    const size_t B_extent_1 = B_rank == 1 ? 1 : B.extent(1);
-    const size_t B_stride_1 = B_rank == 1 ? 1 : B.stride(1);
+    // a rank-1 B is the 1-by-n row vector b^T, so b^T * Q is well-defined
+    const size_t B_extent_0 = B_rank == 1 ? 1 : B.extent(0);
+    const size_t B_extent_1 = B_rank == 1 ? B.extent(0) : B.extent(1);
+    const size_t B_stride_0 = B_rank == 1 ? 1 : B.stride(0);
+    const size_t B_stride_1 = B_rank == 1 ? B.stride(0) : B.stride(1);
     const int k             = Kokkos::min(A.extent_int(0), A.extent_int(1));
 
-    return TeamVectorApplyQ_RightForwardInternal::invoke(member, B.extent(0), B_extent_1, k, A.data(), A.stride(0),
-                                                         A.stride(1), t.data(), t.stride(0), B.data(), B.stride(0),
+    return TeamVectorApplyQ_RightForwardInternal::invoke(member, B_extent_0, B_extent_1, k, A.data(), A.stride(0),
+                                                         A.stride(1), t.data(), t.stride(0), B.data(), B_stride_0,
                                                          B_stride_1, w.data());
   }
 };
@@ -125,12 +130,15 @@ struct TeamVectorApplyQ<MemberType, Side::Right, Trans::Transpose, Algo::ApplyQ:
     if (B.size() == 0) return 0;
 
     constexpr size_t B_rank = BViewType::rank();
-    const size_t B_extent_1 = B_rank == 1 ? 1 : B.extent(1);
-    const size_t B_stride_1 = B_rank == 1 ? 1 : B.stride(1);
+    // a rank-1 B is the 1-by-n row vector b^T, so b^T * Q is well-defined
+    const size_t B_extent_0 = B_rank == 1 ? 1 : B.extent(0);
+    const size_t B_extent_1 = B_rank == 1 ? B.extent(0) : B.extent(1);
+    const size_t B_stride_0 = B_rank == 1 ? 1 : B.stride(0);
+    const size_t B_stride_1 = B_rank == 1 ? B.stride(0) : B.stride(1);
     const int k             = Kokkos::min(A.extent_int(0), A.extent_int(1));
 
-    return TeamVectorApplyQ_RightBackwardInternal::invoke(member, B.extent(0), B_extent_1, k, A.data(), A.stride(0),
-                                                          A.stride(1), t.data(), t.stride(0), B.data(), B.stride(0),
+    return TeamVectorApplyQ_RightBackwardInternal::invoke(member, B_extent_0, B_extent_1, k, A.data(), A.stride(0),
+                                                          A.stride(1), t.data(), t.stride(0), B.data(), B_stride_0,
                                                           B_stride_1, w.data());
   }
 };

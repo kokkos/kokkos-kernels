@@ -18,13 +18,13 @@
 namespace Test {
 namespace TeamQR {
 
-/// For each matrix A (m x n, m >= n) of the batch:
+/// For each matrix A (m x n) of the batch:
 ///   - factor A = QR in place with QR<ArgMode>
 ///   - form Q and Q^H with ApplyQ<Left,{NoTranspose,Transpose}> on identities
 ///   - check Q^H Q = I and that Q^H obtained via ApplyQ matches conj(Q)^T
 ///   - check ApplyQ<Right,NoTranspose> / ApplyQ<Right,Transpose> on identities
-///   - check Q^H A = R (upper triangular, matching the factored A)
-///   - check ApplyQ on a rank-1 B (first column of A)
+///   - check Q^H A = R (upper trapezoidal, matching the factored A)
+///   - check ApplyQ on a rank-1 B: Q^H * A(:, 0) on the left, e_0^T * Q and (e_0^T * Q) * Q^H on the right
 template <typename ArgMode, typename MatricesType, typename TauViewType, typename WorkViewType, typename ErrorViewType>
 struct Functor_TestBatchedTeamQR {
   using Scalar   = typename MatricesType::non_const_value_type;
@@ -165,6 +165,33 @@ struct Functor_TestBatchedTeamQR {
         Kokkos::TeamThreadRange(member, m),
         [&](const int i, int &update) {
           const Scalar expected = (i == 0) ? A(0, 0) : KAT::zero();
+          if (Kokkos::abs(b(i) - expected) > tol) ++update;
+        },
+        lcl);
+    err += lcl;
+
+    // rank-1 B on the right: b^T = e_0^T * Q is the first row of Q, then b^T * Q^H recovers e_0^T
+    Kokkos::parallel_for(Kokkos::TeamThreadRange(member, m),
+                         [&](const int i) { b(i) = (i == 0) ? KAT::one() : KAT::zero(); });
+    member.team_barrier();
+    KokkosBatched::ApplyQ<MemberType, KokkosBatched::Side::Right, KokkosBlas::Trans::NoTranspose, ArgMode,
+                          KokkosBlas::Algo::ApplyQ::Unblocked>::invoke(member, A, tau, b, w);
+    member.team_barrier();
+    Kokkos::parallel_reduce(
+        Kokkos::TeamThreadRange(member, m),
+        [&](const int i, int &update) {
+          if (Kokkos::abs(b(i) - Q(0, i)) > tol) ++update;
+        },
+        lcl);
+    err += lcl;
+
+    KokkosBatched::ApplyQ<MemberType, KokkosBatched::Side::Right, KokkosBlas::Trans::Transpose, ArgMode,
+                          KokkosBlas::Algo::ApplyQ::Unblocked>::invoke(member, A, tau, b, w);
+    member.team_barrier();
+    Kokkos::parallel_reduce(
+        Kokkos::TeamThreadRange(member, m),
+        [&](const int i, int &update) {
+          const Scalar expected = (i == 0) ? KAT::one() : KAT::zero();
           if (Kokkos::abs(b(i) - expected) > tol) ++update;
         },
         lcl);
