@@ -322,41 +322,46 @@ void onemklSvdWrapper(const ExecutionSpace& space, const char jobu[], const char
   }
 }
 
-#define KOKKOSLAPACK_SVD_ONEMKL(SCALAR, LAYOUT, MEM_SPACE)                                                          \
-  template <bool ETI_SPEC_AVAIL>                                                                                    \
-  struct SVD<Kokkos::SYCL,                                                                                          \
-             Kokkos::View<SCALAR**, LAYOUT, Kokkos::Device<Kokkos::SYCL, MEM_SPACE>,                                \
-                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                 \
-             Kokkos::View<KokkosKernels::ArithTraits<SCALAR>::mag_type*, Kokkos::LayoutLeft,                        \
-                          Kokkos::Device<Kokkos::SYCL, MEM_SPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>,        \
-             Kokkos::View<SCALAR**, LAYOUT, Kokkos::Device<Kokkos::SYCL, MEM_SPACE>,                                \
-                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                 \
-             Kokkos::View<SCALAR**, LAYOUT, Kokkos::Device<Kokkos::SYCL, MEM_SPACE>,                                \
-                          Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                 \
-             true, ETI_SPEC_AVAIL> {                                                                                \
-    using AMatrix = Kokkos::View<SCALAR**, LAYOUT, Kokkos::Device<Kokkos::SYCL, MEM_SPACE>,                         \
-                                 Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                          \
-    using SVector = Kokkos::View<KokkosKernels::ArithTraits<SCALAR>::mag_type*, Kokkos::LayoutLeft,                 \
-                                 Kokkos::Device<Kokkos::SYCL, MEM_SPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>; \
-    using UMatrix = Kokkos::View<SCALAR**, LAYOUT, Kokkos::Device<Kokkos::SYCL, MEM_SPACE>,                         \
-                                 Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                          \
-    using VMatrix = Kokkos::View<SCALAR**, LAYOUT, Kokkos::Device<Kokkos::SYCL, MEM_SPACE>,                         \
-                                 Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                          \
-                                                                                                                    \
-    static void svd(const Kokkos::SYCL& space, const char jobu[], const char jobvt[], const AMatrix& A,             \
-                    const SVector& S, const UMatrix& U, const VMatrix& Vt) {                                        \
-      Kokkos::Profiling::pushRegion("KokkosLapack::svd[TPL_ONEMKL," #SCALAR "]");                                   \
-      svd_print_specialization<Kokkos::SYCL, AMatrix, SVector, UMatrix, VMatrix>();                                 \
-                                                                                                                    \
-      onemklSvdWrapper(space, jobu, jobvt, A, S, U, Vt);                                                            \
-      Kokkos::Profiling::popRegion();                                                                               \
-    }                                                                                                               \
+#define KOKKOSLAPACK_SVD_ONEMKL(SCALAR)                                                                                \
+  template <bool ETI_SPEC_AVAIL>                                                                                       \
+  struct SVD<                                                                                                          \
+      Kokkos::SYCL,                                                                                                    \
+      Kokkos::View<SCALAR**, Kokkos::LayoutLeft, Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,             \
+                   Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                           \
+      Kokkos::View<KokkosKernels::ArithTraits<SCALAR>::mag_type*, Kokkos::LayoutLeft,                                  \
+                   Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<SCALAR**, Kokkos::LayoutLeft, Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,             \
+                   Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                           \
+      Kokkos::View<SCALAR**, Kokkos::LayoutLeft, Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,             \
+                   Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                           \
+      true, ETI_SPEC_AVAIL> {                                                                                          \
+    using AMatrix =                                                                                                    \
+        Kokkos::View<SCALAR**, Kokkos::LayoutLeft, Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,           \
+                     Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                                         \
+    using SVector = Kokkos::View<KokkosKernels::ArithTraits<SCALAR>::mag_type*, Kokkos::LayoutLeft,                    \
+                                 Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,                             \
+                                 Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                             \
+    using UMatrix =                                                                                                    \
+        Kokkos::View<SCALAR**, Kokkos::LayoutLeft, Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,           \
+                     Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                                         \
+    using VMatrix =                                                                                                    \
+        Kokkos::View<SCALAR**, Kokkos::LayoutLeft, Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,           \
+                     Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                                         \
+                                                                                                                       \
+    static void svd(const Kokkos::SYCL& space, const char jobu[], const char jobvt[], const AMatrix& A,                \
+                    const SVector& S, const UMatrix& U, const VMatrix& Vt) {                                           \
+      Kokkos::Profiling::pushRegion("KokkosLapack::svd[TPL_ONEMKL," #SCALAR "]");                                      \
+      svd_print_specialization<Kokkos::SYCL, AMatrix, SVector, UMatrix, VMatrix>();                                    \
+                                                                                                                       \
+      onemklSvdWrapper(space, jobu, jobvt, A, S, U, Vt);                                                               \
+      Kokkos::Profiling::popRegion();                                                                                  \
+    }                                                                                                                  \
   };
 
-KOKKOSLAPACK_SVD_ONEMKL(float, Kokkos::LayoutLeft, Kokkos::SYCLDeviceUSMSpace)
-KOKKOSLAPACK_SVD_ONEMKL(double, Kokkos::LayoutLeft, Kokkos::SYCLDeviceUSMSpace)
-KOKKOSLAPACK_SVD_ONEMKL(Kokkos::complex<float>, Kokkos::LayoutLeft, Kokkos::SYCLDeviceUSMSpace)
-KOKKOSLAPACK_SVD_ONEMKL(Kokkos::complex<double>, Kokkos::LayoutLeft, Kokkos::SYCLDeviceUSMSpace)
+KOKKOSLAPACK_SVD_ONEMKL(float)
+KOKKOSLAPACK_SVD_ONEMKL(double)
+KOKKOSLAPACK_SVD_ONEMKL(Kokkos::complex<float>)
+KOKKOSLAPACK_SVD_ONEMKL(Kokkos::complex<double>)
 
 }  // namespace Impl
 }  // namespace KokkosLapack

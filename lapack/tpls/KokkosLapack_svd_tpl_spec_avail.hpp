@@ -54,23 +54,25 @@ KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_LAPACK(Kokkos::complex<double>, Kokkos::LayoutLe
 
 // ONEMKL
 #if defined(KOKKOSKERNELS_ENABLE_TPL_MKL) && defined(KOKKOS_ENABLE_SYCL)
-#define KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(SCALAR, LAYOUT, MEMSPACE)                                               \
+#define KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(SCALAR)                                                                 \
   template <>                                                                                                          \
   struct svd_tpl_spec_avail<                                                                                           \
       Kokkos::SYCL,                                                                                                    \
-      Kokkos::View<SCALAR**, LAYOUT, Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<SCALAR**, Kokkos::LayoutLeft, Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,             \
+                   Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                           \
       Kokkos::View<KokkosKernels::ArithTraits<SCALAR>::mag_type*, Kokkos::LayoutLeft,                                  \
-                   Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                   \
-      Kokkos::View<SCALAR**, LAYOUT, Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
-      Kokkos::View<SCALAR**, LAYOUT, Kokkos::Device<Kokkos::SYCL, MEMSPACE>,                                           \
+                   Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<SCALAR**, Kokkos::LayoutLeft, Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,             \
+                   Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                           \
+      Kokkos::View<SCALAR**, Kokkos::LayoutLeft, Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,             \
                    Kokkos::MemoryTraits<Kokkos::Unmanaged>>> {                                                         \
     enum : bool { value = true };                                                                                      \
   };
 
-KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(float, Kokkos::LayoutLeft, Kokkos::SYCLDeviceUSMSpace)
-KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(double, Kokkos::LayoutLeft, Kokkos::SYCLDeviceUSMSpace)
-KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(Kokkos::complex<float>, Kokkos::LayoutLeft, Kokkos::SYCLDeviceUSMSpace)
-KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(Kokkos::complex<double>, Kokkos::LayoutLeft, Kokkos::SYCLDeviceUSMSpace)
+KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(float)
+KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(double)
+KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(Kokkos::complex<float>)
+KOKKOSLAPACK_SVD_TPL_SPEC_AVAIL_ONEMKL(Kokkos::complex<double>)
 #endif  // KOKKOSKERNELS_ENABLE_TPL_MKL && KOKKOS_ENABLE_SYCL
 
 // CUSOLVER
