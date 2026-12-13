@@ -26,6 +26,7 @@ API: Batched Dense (DLA)
    dense/batched_syr2k
    dense/batched_symm
    dense/batched_symv
+   dense/batched_sypmv
    dense/batched_getrf
    dense/batched_getrs
    dense/batched_gbtrf
@@ -204,9 +205,13 @@ BLAS 2
      - --
      - --
    * - SPMV
-     - --
-     - --
-     - --
+     - :doc:`SerialSypmv <dense/batched_sypmv>`
+     - :doc:`TeamSypmv <dense/batched_sypmv>`
+     - :doc:`TeamVectorSypmv <dense/batched_sypmv>`
+   * - HPMV
+     - :doc:`SerialSypmv <dense/batched_sypmv>`
+     - :doc:`TeamSypmv <dense/batched_sypmv>`
+     - :doc:`TeamVectorSypmv <dense/batched_sypmv>`
    * - TRMV
      - :doc:`SerialTrmv <dense/batched_trmv>`
      - --
