@@ -32,12 +32,17 @@ Performs one of the symmetric or hermitian matrix-vector multiplication, where :
 .. math::
 
    \begin{align}
-   Y &= \alpha A * x + \beta Y
+   y &= \alpha A * x + \beta y
    \end{align}
 
 1. If ``Conj == false``, this operation is equivalent to the BLAS routine `SSPMV <https://www.netlib.org/blas/sspmv.f>`_ (`CSPMV <https://www.netlib.org/blas/cspmv.f>`_) or `DSPMV <https://www.netlib.org/blas/dspmv.f>`_ (`ZSPMV <https://www.netlib.org/blas/zspmv.f>`_) for single or double precision for real (complex) symmetric matrix.
 
 2. If ``Conj == true``, this operation is equivalent to the BLAS routine `CHPMV <https://www.netlib.org/blas/chpmv.f>`_ or `ZHPMV <https://www.netlib.org/blas/zhpmv.f>`_ for single or double precision for complex hermitian matrix.
+
+.. note::
+
+   Only the upper or lower triangular part of A is referenced.
+   Then, we compute :math:`y:= \alpha * A * x + beta * y`` as if A were symmetric.
 
 Parameters
 ==========

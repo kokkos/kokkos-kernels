@@ -19,6 +19,9 @@ using ExecutionSpace = Kokkos::DefaultExecutionSpace;
 /// After, y = alpha * A * x + beta * y, it will give
 ///   y: [-10.5, -4.8, 72.9, 188.1]
 ///
+/// \note
+/// Only the upper or lower triangular part of A is referenced
+/// Then, we compute y := alpha * A * x + beta * y as if A were symmetric.
 int main(int /*argc*/, char** /*argv*/) {
   Kokkos::initialize();
   {
