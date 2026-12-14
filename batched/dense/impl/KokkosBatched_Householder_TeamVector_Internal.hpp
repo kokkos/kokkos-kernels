@@ -31,46 +31,59 @@ struct TeamVectorLeftHouseholderInternal {
     const mag_type half      = one / (one + one);
     const mag_type minus_one = -one;
 
-    /// compute the 2norm of x2
+    // All threads read *chi1 here; it is only overwritten (by a single thread) after the barriers below.
+    const value_type chi1_val = *chi1;
+    const mag_type norm_chi1  = KAT::abs(chi1_val);
+
+    /// x is divided by its largest entry magnitude before anything is squared, so that the norm neither
+    /// vanishes for tiny entries nor overflows for huge entries whose norm is still representable; the scale
+    /// is kept at or above sfmin so that 1/scale is finite and ratios of subnormal entries do not underflow
+    mag_type max_x2 = zero;
+    Kokkos::parallel_reduce(
+        Kokkos::TeamVectorRange(member, m_x2),
+        [&](const int &i, mag_type &val) { val = Kokkos::max(val, KAT::abs(x2[i * x2s])); },
+        Kokkos::Max<mag_type>(max_x2));
+    const mag_type scale     = Kokkos::max(Kokkos::max(norm_chi1, max_x2), KAT_mag::sfmin());
+    const mag_type inv_scale = one / scale;
+
+    /// compute the squared 2norm of x2 / scale
     mag_type norm_x2_square = zero;
     Kokkos::parallel_reduce(
         Kokkos::TeamVectorRange(member, m_x2),
         [&](const int &i, mag_type &val) {
-          const auto x2_at_i = x2[i * x2s];
-          val += KAT::abs(KAT::conj(x2_at_i) * x2_at_i);
+          const value_type x2_at_i = x2[i * x2s] * inv_scale;
+          val += Kokkos::real(KAT::conj(x2_at_i) * x2_at_i);
         },
         norm_x2_square);
 
     /// if norm_x2 is zero and chi1 is real, H = diag(-1, 1, ..., 1) (u = e1, tau = 1/2) already yields the real
     /// alpha = -chi1; a non-real chi1 must go through the general formula below so that alpha is real
-    const bool is_trivial = norm_x2_square == zero && Kokkos::imag(*chi1) == zero;
+    const bool is_trivial = norm_x2_square == zero && Kokkos::imag(chi1_val) == zero;
     member.team_barrier();
     if (is_trivial) {
       Kokkos::single(Kokkos::PerTeam(member), [&]() {
-        *chi1 = -(*chi1);
+        *chi1 = -chi1_val;
         *tau  = half * KAT::one();
       });
       member.team_barrier();
       return 0;
     }
 
-    // All threads read *chi1 here; it is only overwritten (by a single thread) after the barrier below.
-    const value_type chi1_val = *chi1;
+    /// the reflector is formed from the scaled x = x / scale (|entries| <= 1); u2 and tau do not depend on the
+    /// scale and alpha is scaled back at the end
+    const value_type chi1_s    = chi1_val * inv_scale;
+    const mag_type norm_chi1_s = norm_chi1 * inv_scale;
 
-    /// compute magnitude of chi1, equal to norm2 of chi1
-    const mag_type norm_chi1 = KAT::abs(chi1_val);
-
-    /// compute 2 norm of x using norm_chi1 and norm_x2
-    const mag_type norm_x = KAT_mag::sqrt(norm_x2_square + norm_chi1 * norm_chi1);
+    /// compute 2 norm of the scaled x using norm_chi1 and norm_x2 (lies in [1, sqrt(m)])
+    const mag_type norm_x_s = KAT_mag::sqrt(norm_x2_square + norm_chi1_s * norm_chi1_s);
 
     /// compute alpha
-    const mag_type alpha = (Kokkos::real(chi1_val) < zero ? one : minus_one) * norm_x;
+    const mag_type alpha_s = (Kokkos::real(chi1_val) < zero ? one : minus_one) * norm_x_s;
 
-    /// overwrite x2 with u2
-    const value_type chi1_minus_alpha     = chi1_val - alpha;
-    const value_type inv_chi1_minus_alpha = one / chi1_minus_alpha;
-    Kokkos::parallel_for(Kokkos::TeamVectorRange(member, m_x2),
-                         [&](const int &i) { x2[i * x2s] *= inv_chi1_minus_alpha; });
+    /// overwrite x2 with u2 = x2 / (chi1 - alpha); |chi1_s - alpha_s| >= 1, so this never divides by zero
+    const value_type chi1_minus_alpha_s = chi1_s - alpha_s;
+    const value_type u2_scale           = inv_scale / chi1_minus_alpha_s;
+    Kokkos::parallel_for(Kokkos::TeamVectorRange(member, m_x2), [&](const int &i) { x2[i * x2s] *= u2_scale; });
     member.team_barrier();
 
     /// compute tau
@@ -80,14 +93,15 @@ struct TeamVectorLeftHouseholderInternal {
     // guarantees that R is real valued.
     Kokkos::single(Kokkos::PerTeam(member), [&]() {
       if constexpr (KAT::is_complex) {
-        *tau = alpha / (alpha - chi1_val);
+        *tau = alpha_s / (alpha_s - chi1_s);
       } else {
-        const mag_type chi1_minus_alpha_square = KAT::magnitude(chi1_minus_alpha) * KAT::magnitude(chi1_minus_alpha);
-        *tau                                   = half + half * (norm_x2_square / chi1_minus_alpha_square);
+        const mag_type chi1_minus_alpha_square =
+            KAT::magnitude(chi1_minus_alpha_s) * KAT::magnitude(chi1_minus_alpha_s);
+        *tau = half + half * (norm_x2_square / chi1_minus_alpha_square);
       }
 
       /// overwrite chi1 with alpha
-      *chi1 = alpha;
+      *chi1 = alpha_s * scale;
     });
 
     return 0;
