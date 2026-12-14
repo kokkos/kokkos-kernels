@@ -56,9 +56,11 @@ struct TeamVectorLeftHouseholderInternal {
         },
         norm_x2_square);
 
-    /// if norm_x2 is zero and chi1 is real, H = diag(-1, 1, ..., 1) (u = e1, tau = 1/2) already yields the real
-    /// alpha = -chi1; a non-real chi1 must go through the general formula below so that alpha is real
-    const bool is_trivial = norm_x2_square == zero && Kokkos::imag(chi1_val) == zero;
+    /// if x2 is zero and chi1 is real, H = diag(-1, 1, ..., 1) (u = e1, tau = 1/2) already yields the real
+    /// alpha = -chi1; a non-real chi1 must go through the general formula below so that alpha is real. The
+    /// tail is tested through max_x2 (-inf for an empty tail) rather than norm_x2_square, which can underflow
+    /// to zero for a nonzero tail dominated by chi1; such a tail must still be overwritten with u2
+    const bool is_trivial = (m_x2 == 0 || max_x2 == zero) && Kokkos::imag(chi1_val) == zero;
     member.team_barrier();
     if (is_trivial) {
       Kokkos::single(Kokkos::PerTeam(member), [&]() {
