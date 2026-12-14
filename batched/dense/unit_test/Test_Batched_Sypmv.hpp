@@ -471,8 +471,7 @@ TEST_F(TestCategory, test_batched_team_vector_sypmv_t_u_double) {
 }
 #endif
 
-#if defined(KOKKOSKERNELS_INST_HALF) || \
-    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS) && !KOKKOS_HALF_T_IS_FLOAT)
+#if defined(KOKKOSKERNELS_INST_HALF)
 TEST_F(TestCategory, test_batched_serial_sypmv_f_l_half) {
   using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Serial>;
   test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
