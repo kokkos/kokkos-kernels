@@ -58,8 +58,8 @@ Type Requirements
 
 - ``MemberType`` must be a Kokkos team member handle (only for ``TeamSymv`` and ``TeamVectorSymv``)
 - ``ArgUplo`` must be one of the following:
-   - ``KokkosBatched::Uplo::Upper`` to update the upper triangular part of :math:`A`
-   - ``KokkosBatched::Uplo::Lower`` to update the lower triangular part of :math:`A`
+   - ``KokkosBatched::Uplo::Upper`` to reference the upper triangular part of :math:`A`
+   - ``KokkosBatched::Uplo::Lower`` to reference the lower triangular part of :math:`A`
 - ``Conj`` must be a boolean indicating whether to perform the operation with the conjugate transpose of :math:`A` (for hermitian matrices) or not (for symmetric matrices)
 - ``ScalarType`` must be a built-in floating point type (``float``, ``double``, ``Kokkos::complex<float>``, ``Kokkos::complex<double>``)
 - ``APViewType`` must be a Kokkos `View <https://kokkos.org/kokkos-core-wiki/API/core/view/view.html>`_ of rank 1 containing a matrix :math:`A` in packed format
