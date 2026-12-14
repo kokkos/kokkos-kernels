@@ -156,7 +156,7 @@ struct TeamVectorQR_WithColumnPivotingInternal {
       if (matrix_rank == min_mn) {
         if (m_atl == 0) max_diag = ats::abs(A[0]);
         const mag_type val_diag = ats::abs(A_part3x3.A11[0]), threshold(10 * max_diag * ats::epsilon());
-        if (val_diag < threshold) {
+        if (val_diag <= threshold) {
           matrix_rank = m_atl;
           if (finish_when_rank_found) break;
         }
