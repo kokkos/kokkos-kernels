@@ -249,7 +249,8 @@ void impl_test_batched_sypmv_analytical(const std::size_t Nb) {
   Kokkos::fence();
   EXPECT_EQ(info, 0);
 
-  RealType eps = 1.0e2 * ats::epsilon();
+  // half_t: reference values reach ~190, where the half_t ulp is 0.125
+  RealType eps = TestUtils::is_half_v<ScalarType> ? RealType(0.5) : RealType(1.0e2 * ats::epsilon());
   Kokkos::deep_copy(h_y, y);
 
   // Check if y := alpha*op(A)*x + beta*y is computed correctly
@@ -325,7 +326,7 @@ void impl_test_batched_sypmv(const std::size_t Nb, const std::size_t BlkSize) {
                                                                                                 y_ref)
       .run();
 
-  RealType eps = 1.0e2 * ats::epsilon();
+  RealType eps = TestUtils::is_half_v<ScalarType> ? RealType(0.1) : RealType(1.0e2 * ats::epsilon());
   auto h_y     = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, y);
   auto h_y_ref = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, y_ref);
 
@@ -467,6 +468,57 @@ TEST_F(TestCategory, test_batched_team_vector_sypmv_t_l_double) {
 TEST_F(TestCategory, test_batched_team_vector_sypmv_t_u_double) {
   using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::TeamVector>;
   test_batched_sypmv<TestDevice, double, param_tag_type>();
+}
+#endif
+
+#if defined(KOKKOSKERNELS_INST_HALF)
+TEST_F(TestCategory, test_batched_serial_sypmv_f_l_half) {
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Serial>;
+  test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
+}
+TEST_F(TestCategory, test_batched_serial_sypmv_f_u_half) {
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Serial>;
+  test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
+}
+TEST_F(TestCategory, test_batched_serial_sypmv_t_l_half) {
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Serial>;
+  test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
+}
+TEST_F(TestCategory, test_batched_serial_sypmv_t_u_half) {
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Serial>;
+  test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
+}
+TEST_F(TestCategory, test_batched_team_sypmv_f_l_half) {
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Team>;
+  test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
+}
+TEST_F(TestCategory, test_batched_team_sypmv_f_u_half) {
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Team>;
+  test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
+}
+TEST_F(TestCategory, test_batched_team_sypmv_t_l_half) {
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Team>;
+  test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
+}
+TEST_F(TestCategory, test_batched_team_sypmv_t_u_half) {
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Team>;
+  test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
+}
+TEST_F(TestCategory, test_batched_team_vector_sypmv_f_l_half) {
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::TeamVector>;
+  test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
+}
+TEST_F(TestCategory, test_batched_team_vector_sypmv_f_u_half) {
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::TeamVector>;
+  test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
+}
+TEST_F(TestCategory, test_batched_team_vector_sypmv_t_l_half) {
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::TeamVector>;
+  test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
+}
+TEST_F(TestCategory, test_batched_team_vector_sypmv_t_u_half) {
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::TeamVector>;
+  test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
 }
 #endif
 
