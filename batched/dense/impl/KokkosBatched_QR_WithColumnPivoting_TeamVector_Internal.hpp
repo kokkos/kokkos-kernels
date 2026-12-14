@@ -186,7 +186,12 @@ struct TeamVectorQR_WithColumnPivotingInternal {
         const mag_type val_diag = ats::abs(A_part3x3.A11[0]), threshold(10 * max_diag * ats::epsilon());
         if (val_diag <= threshold) {
           matrix_rank = m_atl;
-          if (finish_when_rank_found) break;
+          if (finish_when_rank_found) {
+            Kokkos::parallel_for(Kokkos::TeamVectorRange(member, m_atl + 1, n),
+                                 [&](const int i) { p[i * ps0] = 0; });
+            member.team_barrier();
+            break;
+          }
         }
       }
 
