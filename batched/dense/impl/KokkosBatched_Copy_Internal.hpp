@@ -90,9 +90,9 @@ struct TeamVectorCopyInternal {
                              [&](const int &j) { B[i * bs0 + j * bs1] = op(A[i * as0 + j * as1]); });
       });
     } else {
-      Kokkos::parallel_for(Kokkos::ThreadVectorRange(member, m), [&](const int &i) {
-        Kokkos::parallel_for(Kokkos::TeamThreadRange(member, n),
-                             [&](const int &j) { B[i * bs0 + j * bs1] = op(A[i * as0 + j * as1]); });
+      Kokkos::parallel_for(Kokkos::TeamThreadRange(member, n), [&](const int &j) {
+        Kokkos::parallel_for(Kokkos::ThreadVectorRange(member, m),
+                             [&](const int &i) { B[i * bs0 + j * bs1] = op(A[i * as0 + j * as1]); });
       });
     }
     // member.team_barrier();

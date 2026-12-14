@@ -57,16 +57,17 @@ struct TeamVectorApplyLeftHouseholderInternal {
     // a1t -= w1t    (axpy)
     Kokkos::parallel_for(Kokkos::TeamVectorRange(member, n), [&](const int &j) { a1t[j * a1ts] -= w1t[j]; });
 
-    // A2  -= u2 w1t (ger)
+    // A2  -= u2 w1t (ger); the vector lanes run along the contiguous dimension of A2 and the team-thread
+    // loop must stay outermost (a TeamThreadRange may not be nested inside a ThreadVectorRange)
     if (as0 <= as1) {
       Kokkos::parallel_for(Kokkos::TeamThreadRange(member, n), [&](const int &j) {
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(member, m),
                              [&](const int &i) { A2[i * as0 + j * as1] -= u2[i * u2s] * w1t[j]; });
       });
     } else {
-      Kokkos::parallel_for(Kokkos::ThreadVectorRange(member, n), [&](const int &j) {
-        Kokkos::parallel_for(Kokkos::TeamThreadRange(member, m),
-                             [&](const int &i) { A2[i * as0 + j * as1] -= u2[i * u2s] * w1t[j]; });
+      Kokkos::parallel_for(Kokkos::TeamThreadRange(member, m), [&](const int &i) {
+        Kokkos::parallel_for(Kokkos::ThreadVectorRange(member, n),
+                             [&](const int &j) { A2[i * as0 + j * as1] -= u2[i * u2s] * w1t[j]; });
       });
     }
 
@@ -115,16 +116,17 @@ struct TeamVectorApplyRightHouseholderInternal {
     // a1 -= w1 (axpy)
     Kokkos::parallel_for(Kokkos::TeamVectorRange(member, m), [&](const int &i) { a1[i * a1s] -= w1[i]; });
 
-    // A2 -= w1 * u2' (ger with conjugate)
+    // A2 -= w1 * u2' (ger with conjugate); the vector lanes run along the contiguous dimension of A2 and the
+    // team-thread loop must stay outermost (a TeamThreadRange may not be nested inside a ThreadVectorRange)
     if (as0 <= as1) {
       Kokkos::parallel_for(Kokkos::TeamThreadRange(member, n), [&](const int &j) {
         Kokkos::parallel_for(Kokkos::ThreadVectorRange(member, m),
                              [&](const int &i) { A2[i * as0 + j * as1] -= w1[i] * KAT::conj(u2[j * u2s]); });
       });
     } else {
-      Kokkos::parallel_for(Kokkos::ThreadVectorRange(member, n), [&](const int &j) {
-        Kokkos::parallel_for(Kokkos::TeamThreadRange(member, m),
-                             [&](const int &i) { A2[i * as0 + j * as1] -= w1[i] * KAT::conj(u2[j * u2s]); });
+      Kokkos::parallel_for(Kokkos::TeamThreadRange(member, m), [&](const int &i) {
+        Kokkos::parallel_for(Kokkos::ThreadVectorRange(member, n),
+                             [&](const int &j) { A2[i * as0 + j * as1] -= w1[i] * KAT::conj(u2[j * u2s]); });
       });
     }
 

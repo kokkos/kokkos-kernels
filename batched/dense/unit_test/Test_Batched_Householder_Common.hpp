@@ -12,6 +12,7 @@
 #include "KokkosBatched_ApplyHouseholder_Decl.hpp"
 
 #include "KokkosKernels_TestUtils.hpp"
+#include "KokkosKernels_ExecSpaceUtils.hpp"
 
 namespace Test {
 namespace Householder {
@@ -100,11 +101,11 @@ struct Functor_TestBatchedHouseholder {
   }
 };
 
-template <typename DeviceType, typename Scalar, typename ArgMode>
-void impl_test_batched_householder(const int m, const int n, const bool zero_tail) {
+template <typename DeviceType, typename ArgLayout, typename Scalar, typename ArgMode>
+void impl_test_batched_householder(const int m, const int n, const bool zero_tail, const int vector_length) {
   using execution_space = typename DeviceType::execution_space;
   using VecViewType     = Kokkos::View<Scalar *, DeviceType>;
-  using MatViewType     = Kokkos::View<Scalar **, DeviceType>;
+  using MatViewType     = Kokkos::View<Scalar **, ArgLayout, DeviceType>;
   using KAT             = KokkosKernels::ArithTraits<Scalar>;
   using mag_type        = typename KAT::mag_type;
 
@@ -142,8 +143,8 @@ void impl_test_batched_householder(const int m, const int n, const bool zero_tai
 
   Functor_TestBatchedHouseholder<ArgMode, VecViewType, MatViewType> functor{xl, xr, taul, taur, wl, wr, y,
                                                                             LN, LT, LR,   RN,   RT, RR};
-  Kokkos::parallel_for("KokkosBatched::Test::Householder", Kokkos::TeamPolicy<execution_space>(1, Kokkos::AUTO),
-                       functor);
+  Kokkos::parallel_for("KokkosBatched::Test::Householder",
+                       Kokkos::TeamPolicy<execution_space>(1, Kokkos::AUTO, vector_length), functor);
   Kokkos::fence();
 
   Kokkos::deep_copy(xl_h, xl);
@@ -200,10 +201,22 @@ void impl_test_batched_householder(const int m, const int n, const bool zero_tai
 
 template <typename DeviceType, typename Scalar, typename ArgMode>
 void test_batched_householder() {
+  using execution_space = typename DeviceType::execution_space;
   // {m, n, zero_tail}: includes the degenerate length-1 reflector on each side and longer zero-tail reflectors,
   // both of which exercise the zero-norm branch with a non-real chi1 for complex scalars
   constexpr int cases[][3] = {{1, 1, 0}, {1, 4, 0}, {4, 1, 0}, {2, 3, 0}, {5, 5, 0}, {9, 6, 0}, {3, 2, 1}, {6, 5, 1}};
-  for (const auto &c : cases) impl_test_batched_householder<DeviceType, Scalar, ArgMode>(c[0], c[1], c[2] != 0);
+  // both layouts select different loop nests in the TeamVector kernels; multiple vector lanes exercise them
+  const int vector_lengths[] = {1, Kokkos::min(8, KokkosKernels::Impl::kk_get_max_vector_size<execution_space>())};
+  for (const auto &c : cases) {
+    for (const int vl : vector_lengths) {
+#if defined(KOKKOSKERNELS_INST_LAYOUTLEFT)
+      impl_test_batched_householder<DeviceType, Kokkos::LayoutLeft, Scalar, ArgMode>(c[0], c[1], c[2] != 0, vl);
+#endif
+#if defined(KOKKOSKERNELS_INST_LAYOUTRIGHT)
+      impl_test_batched_householder<DeviceType, Kokkos::LayoutRight, Scalar, ArgMode>(c[0], c[1], c[2] != 0, vl);
+#endif
+    }
+  }
 }
 
 }  // namespace Householder

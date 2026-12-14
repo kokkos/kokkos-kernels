@@ -14,6 +14,7 @@
 #include "KokkosBatched_ApplyQ_Decl.hpp"
 
 #include "KokkosKernels_TestUtils.hpp"
+#include "KokkosKernels_ExecSpaceUtils.hpp"
 
 namespace Test {
 namespace TeamQR {
@@ -207,7 +208,7 @@ struct Functor_TestBatchedTeamQR {
 };
 
 template <typename DeviceType, typename ArgLayout, typename Scalar, typename ArgMode>
-void impl_test_batched_team_qr(const int numMat, const int numRows, const int numCols) {
+void impl_test_batched_team_qr(const int numMat, const int numRows, const int numCols, const int vector_length) {
   using execution_space = typename DeviceType::execution_space;
   using MatricesType    = Kokkos::View<Scalar ***, ArgLayout, DeviceType>;
   using TauViewType     = Kokkos::View<Scalar **, ArgLayout, DeviceType>;
@@ -237,7 +238,7 @@ void impl_test_batched_team_qr(const int numMat, const int numRows, const int nu
 
   Functor_TestBatchedTeamQR<ArgMode, MatricesType, TauViewType, WorkViewType, ErrorViewType> functor(
       As, Bs, Qs, Qts, Is, taus, bs, ws, error, tol);
-  Kokkos::TeamPolicy<execution_space> policy(numMat, Kokkos::AUTO);
+  Kokkos::TeamPolicy<execution_space> policy(numMat, Kokkos::AUTO, vector_length);
   Kokkos::parallel_for("KokkosBatched::Test::TeamQR", policy, functor);
   Kokkos::fence();
 
@@ -249,16 +250,21 @@ void impl_test_batched_team_qr(const int numMat, const int numRows, const int nu
 
 template <typename DeviceType, typename Scalar, typename ArgMode>
 void test_batched_team_qr() {
+  using execution_space = typename DeviceType::execution_space;
   // {numMat, numRows, numCols}: square, tall, wide (both exercise the min(m,n) reflector count), and tiny cases
   constexpr int cases[][3] = {{0, 5, 5},   {1, 1, 1},  {1, 2, 1},    {1, 4, 3},    {1, 2, 3},   {64, 7, 7},
                               {64, 10, 6}, {64, 3, 5}, {16, 20, 20}, {16, 24, 16}, {16, 12, 20}};
+  // both layouts select different loop nests in the TeamVector kernels; multiple vector lanes exercise them
+  const int vector_lengths[] = {1, Kokkos::min(8, KokkosKernels::Impl::kk_get_max_vector_size<execution_space>())};
   for (const auto &c : cases) {
+    for (const int vl : vector_lengths) {
 #if defined(KOKKOSKERNELS_INST_LAYOUTLEFT)
-    impl_test_batched_team_qr<DeviceType, Kokkos::LayoutLeft, Scalar, ArgMode>(c[0], c[1], c[2]);
+      impl_test_batched_team_qr<DeviceType, Kokkos::LayoutLeft, Scalar, ArgMode>(c[0], c[1], c[2], vl);
 #endif
 #if defined(KOKKOSKERNELS_INST_LAYOUTRIGHT)
-    impl_test_batched_team_qr<DeviceType, Kokkos::LayoutRight, Scalar, ArgMode>(c[0], c[1], c[2]);
+      impl_test_batched_team_qr<DeviceType, Kokkos::LayoutRight, Scalar, ArgMode>(c[0], c[1], c[2], vl);
 #endif
+    }
   }
 }
 
