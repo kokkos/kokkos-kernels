@@ -127,8 +127,12 @@ void impl_test_batched_qr_with_columnpivoting(const int N, const int BlkSize) {
 
   Kokkos::fence();
 
+  // getRandomBounds yields nonzero imaginary parts for complex value_type, so that complex pivoting and tau are
+  // actually exercised
   Kokkos::Random_XorShift64_Pool<typename DeviceType::execution_space> random(13718);
-  Kokkos::fill_random(a, random, value_type(1.0));
+  value_type rand_start, rand_end;
+  TestUtils::getRandomBounds(1.0, rand_start, rand_end);
+  Kokkos::fill_random(a, random, rand_start, rand_end);
 
   Kokkos::fence();
 
