@@ -76,16 +76,20 @@ struct TeamVectorLeftHouseholderInternal {
     const value_type chi1_s    = chi1_val * inv_scale;
     const mag_type norm_chi1_s = norm_chi1 * inv_scale;
 
-    /// compute 2 norm of the scaled x using norm_chi1 and norm_x2 (lies in [1, sqrt(m)])
+    /// compute 2 norm of the scaled x using norm_chi1 and norm_x2; it lies in [1, sqrt(m)] unless x is subnormal
+    /// and the scale was clamped at sfmin, in which case it is still at least eps
     const mag_type norm_x_s = KAT_mag::sqrt(norm_x2_square + norm_chi1_s * norm_chi1_s);
 
     /// compute alpha
     const mag_type alpha_s = (Kokkos::real(chi1_val) < zero ? one : minus_one) * norm_x_s;
 
-    /// overwrite x2 with u2 = x2 / (chi1 - alpha); |chi1_s - alpha_s| >= 1, so this never divides by zero
-    const value_type chi1_minus_alpha_s = chi1_s - alpha_s;
-    const value_type u2_scale           = inv_scale / chi1_minus_alpha_s;
-    Kokkos::parallel_for(Kokkos::TeamVectorRange(member, m_x2), [&](const int &i) { x2[i * x2s] *= u2_scale; });
+    /// overwrite x2 with u2 = x2 / (chi1 - alpha) = (x2 / scale) / (chi1_s - alpha_s); alpha_s has the sign
+    /// opposite to real(chi1_s), so |chi1_s - alpha_s| >= norm_x_s > 0 and its reciprocal is finite. Each entry is
+    /// scaled before the division: the combined factor inv_scale / (chi1_s - alpha_s) can overflow for subnormal x
+    const value_type chi1_minus_alpha_s     = chi1_s - alpha_s;
+    const value_type inv_chi1_minus_alpha_s = KAT::one() / chi1_minus_alpha_s;
+    Kokkos::parallel_for(Kokkos::TeamVectorRange(member, m_x2),
+                         [&](const int &i) { x2[i * x2s] = (x2[i * x2s] * inv_scale) * inv_chi1_minus_alpha_s; });
     member.team_barrier();
 
     /// compute tau

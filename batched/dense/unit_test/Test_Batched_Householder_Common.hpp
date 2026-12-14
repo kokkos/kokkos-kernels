@@ -233,10 +233,13 @@ void test_batched_householder() {
   const int vector_lengths[] = {1, Kokkos::min(8, KokkosKernels::Impl::kk_get_max_vector_size<execution_space>())};
   // {chi1_scale, x2_scale}: entries of magnitude sfmin square to zero and entries of magnitude sqrt(rmax)
   // square to infinity, although the norms of such x are representable; the reflector must be formed from a
-  // scaled x. With x(0) dominant, the scaled tail squares to zero although the tail is O(1) and must still be
-  // reflected away (chi1 = 1e153, x2 = 1e-10 in double is enough; sqrt(rmax) / eps works for all precisions)
+  // scaled x. For subnormal x (sfmin / 256) the scale is clamped at sfmin and the scaled entries are far below
+  // one, so that 1 / (scale |chi1_s - alpha_s|) overflows although u2 is O(1). With x(0) dominant, the scaled
+  // tail squares to zero although the tail is O(1) and must still be reflected away (chi1 = 1e153, x2 = 1e-10 in
+  // double is enough; sqrt(rmax) / eps works for all precisions)
   const mag_type one = 1, sfmin = KAT::sfmin(), sqrt_rmax = Kokkos::sqrt(KAT::rmax());
-  const mag_type scales[][2] = {{one, one}, {sfmin, sfmin}, {sqrt_rmax, sqrt_rmax}, {sqrt_rmax / KAT::eps(), one}};
+  const mag_type scales[][2] = {
+      {one, one}, {sfmin, sfmin}, {sfmin / 256, sfmin / 256}, {sqrt_rmax, sqrt_rmax}, {sqrt_rmax / KAT::eps(), one}};
   for (const auto &c : cases) {
     for (const int vl : vector_lengths) {
       for (const auto &sc : scales) {
