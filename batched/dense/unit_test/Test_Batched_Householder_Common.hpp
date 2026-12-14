@@ -57,13 +57,14 @@ struct Kernels<KokkosBatched::Mode::TeamVector> {
 /// A single team handles one m x n matrix A:
 ///   - xl (length m) and xr (length n) are reduced in place to the reflectors Hl and Hr
 ///   - y  = Hl^H xl_orig                       (rank-1 left apply; must be [beta, 0, ..., 0])
-///   - LN = Hl A,  LT = Hl^H A,  LR = Hl^H (Hl A)
-///   - RN = A Hr,  RT = A Hr^H,  RR = (A Hr) Hr^H
-/// The host compares LN/LT/RN/RT against the explicit H = I - u u^H / tau (u = [1; u2]) and LR/RR against A.
+///   - LN = Hl A,  LT = Hl^H A (Trans::Transpose),  LC = Hl^H A (Trans::ConjTranspose),  LR = Hl^H (Hl A)
+///   - RN = A Hr,  RT = A Hr^H (Trans::Transpose),  RC = A Hr^H (Trans::ConjTranspose),  RR = (A Hr) Hr^H
+/// The host compares LN/LT/LC/RN/RT/RC against the explicit H = I - u u^H / tau (u = [1; u2]) and LR/RR
+/// against A. Transpose and ConjTranspose both request H^H, in all modes and on both sides.
 template <typename ArgMode, typename VecViewType, typename MatViewType>
 struct Functor_TestBatchedHouseholder {
   VecViewType xl, xr, taul, taur, wl, wr, y;
-  MatViewType LN, LT, LR, RN, RT, RR;
+  MatViewType LN, LT, LC, LR, RN, RT, RC, RR;
 
   template <typename MemberType>
   KOKKOS_INLINE_FUNCTION void operator()(const MemberType &member) const {
@@ -86,6 +87,8 @@ struct Functor_TestBatchedHouseholder {
     member.team_barrier();
     K::template apply<Side::Left, Trans::Transpose>(member, u2l, taul, LT, wl);
     member.team_barrier();
+    K::template apply<Side::Left, Trans::ConjTranspose>(member, u2l, taul, LC, wl);
+    member.team_barrier();
     K::template apply<Side::Left, Trans::NoTranspose>(member, u2l, taul, LR, wl);
     member.team_barrier();
     K::template apply<Side::Left, Trans::Transpose>(member, u2l, taul, LR, wl);
@@ -94,6 +97,8 @@ struct Functor_TestBatchedHouseholder {
     K::template apply<Side::Right, Trans::NoTranspose>(member, u2r, taur, RN, wr);
     member.team_barrier();
     K::template apply<Side::Right, Trans::Transpose>(member, u2r, taur, RT, wr);
+    member.team_barrier();
+    K::template apply<Side::Right, Trans::ConjTranspose>(member, u2r, taur, RC, wr);
     member.team_barrier();
     K::template apply<Side::Right, Trans::NoTranspose>(member, u2r, taur, RR, wr);
     member.team_barrier();
@@ -122,8 +127,8 @@ void impl_test_batched_householder(const int m, const int n, const bool zero_tai
   };
 
   VecViewType xl("xl", m), xr("xr", n), taul("taul", 1), taur("taur", 1), wl("wl", n), wr("wr", m), y("y", m);
-  MatViewType A("A", m, n), LN("LN", m, n), LT("LT", m, n), LR("LR", m, n), RN("RN", m, n), RT("RT", m, n),
-      RR("RR", m, n);
+  MatViewType A("A", m, n), LN("LN", m, n), LT("LT", m, n), LC("LC", m, n), LR("LR", m, n), RN("RN", m, n),
+      RT("RT", m, n), RC("RC", m, n), RR("RR", m, n);
 
   auto A_h  = Kokkos::create_mirror_view(A);
   auto xl_h = Kokkos::create_mirror_view(xl);
@@ -145,10 +150,10 @@ void impl_test_batched_householder(const int m, const int n, const bool zero_tai
   Kokkos::deep_copy(xr, xr_h);
   Kokkos::deep_copy(A, A_h);
   Kokkos::deep_copy(y, xl_h);
-  for (auto &M : {LN, LT, LR, RN, RT, RR}) Kokkos::deep_copy(M, A);
+  for (auto &M : {LN, LT, LC, LR, RN, RT, RC, RR}) Kokkos::deep_copy(M, A);
 
-  Functor_TestBatchedHouseholder<ArgMode, VecViewType, MatViewType> functor{xl, xr, taul, taur, wl, wr, y,
-                                                                            LN, LT, LR,   RN,   RT, RR};
+  Functor_TestBatchedHouseholder<ArgMode, VecViewType, MatViewType> functor{xl, xr, taul, taur, wl, wr, y, LN,
+                                                                            LT, LC, LR,   RN,   RT, RC, RR};
   Kokkos::parallel_for("KokkosBatched::Test::Householder",
                        Kokkos::TeamPolicy<execution_space>(1, Kokkos::AUTO, vector_length), functor);
   Kokkos::fence();
@@ -160,9 +165,11 @@ void impl_test_batched_householder(const int m, const int n, const bool zero_tai
   auto y_h    = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, y);
   auto LN_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, LN);
   auto LT_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, LT);
+  auto LC_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, LC);
   auto LR_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, LR);
   auto RN_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, RN);
   auto RT_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, RT);
+  auto RC_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, RC);
   auto RR_h   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace{}, RR);
 
   // entries of A, u and 1/tau are all O(10) at most; beta and y scale with x
@@ -190,6 +197,7 @@ void impl_test_batched_householder(const int m, const int n, const bool zero_tai
     for (int i = 0; i < m; ++i) {
       EXPECT_NEAR_KK(LN_h(i, j), A_h(i, j) - inv_taul * ul(i) * s, tol);
       EXPECT_NEAR_KK(LT_h(i, j), A_h(i, j) - KAT::conj(inv_taul) * ul(i) * s, tol);
+      EXPECT_NEAR_KK(LC_h(i, j), A_h(i, j) - KAT::conj(inv_taul) * ul(i) * s, tol);
       EXPECT_NEAR_KK(LR_h(i, j), A_h(i, j), tol);
     }
   }
@@ -201,6 +209,7 @@ void impl_test_batched_householder(const int m, const int n, const bool zero_tai
     for (int j = 0; j < n; ++j) {
       EXPECT_NEAR_KK(RN_h(i, j), A_h(i, j) - inv_taur * r * KAT::conj(ur(j)), tol);
       EXPECT_NEAR_KK(RT_h(i, j), A_h(i, j) - KAT::conj(inv_taur) * r * KAT::conj(ur(j)), tol);
+      EXPECT_NEAR_KK(RC_h(i, j), A_h(i, j) - KAT::conj(inv_taur) * r * KAT::conj(ur(j)), tol);
       EXPECT_NEAR_KK(RR_h(i, j), A_h(i, j), tol);
     }
   }
