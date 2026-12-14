@@ -48,7 +48,7 @@ Parameters
 ==========
 
 :alpha: Scaling factor
-:ap: With ``ArgUplo == KokkosBatched::Uplo::Upper``, the upper triangular part of :math:`A` is referenced and updated. With ``ArgUplo == KokkosBatched::Uplo::Lower``, the lower triangular part of :math:`A` is referenced and updated. The matrix :math:`A` is supplied in the packed format as a length :math:`n*(n+1)/2` vector, where :math:`n` is the size of the matrix.
+:ap: This supplies the entries of an :math:`n \times n` symmetric or Hermitian matrix :math:`A` in packed format as a length :math:`n*(n+1)/2` vector. `ap` contains only the upper or lower triangular entries of :math:`A` in column-major order, depending on whether ``ArgUplo == KokkosBatched::Uplo::Upper`` or ``ArgUplo == KokkosBatched::Uplo::Lower``.
 :x: :math:`x` is a length n vector.
 :beta: Scaling factor
 :y: :math:`y` is a length n vector. Before entry, y must contain the vector y. On exit, y is overwritten by the result :math:`\alpha A * x + \beta Y`
