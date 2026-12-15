@@ -1192,66 +1192,35 @@ KOKKOS_INLINE_FUNCTION auto &access_view_with_array(ViewT view, const Kokkos::Ar
 template <class ViewT>
 void det_fill_random(const ViewT &view, uint64_t seed, typename ViewT::non_const_value_type min,
                      typename ViewT::non_const_value_type max) {
-#ifdef KOKKOS_ENABLE_SERIAL
   using scalar_t     = typename ViewT::non_const_value_type;
-  using pool_t       = Kokkos::Random_XorShift64_Pool<Kokkos::Serial>;
+  using data_t       = typename ViewT::non_const_data_type;
+  using pool_t       = Kokkos::Random_XorShift64_Pool<Kokkos::DefaultHostExecutionSpace>;
   using exec_space_t = typename ViewT::execution_space;
   using mem_space_t  = typename ViewT::memory_space;
 
   const size_t total_elements = view.size();  // Logical size, ignores padding
   constexpr int Rank          = ViewT::rank;
 
-  // 1. Allocate a flat, 1D contiguous view on the Host
-  Kokkos::View<scalar_t *, Kokkos::HostSpace> host_flat("host_flat", total_elements);
+  // Create a contiguous host view mirror
+  using tmp_t = Kokkos::View<data_t, Kokkos::LayoutRight, mem_space_t>;
+  Kokkos::LayoutRight layout;
+  for (unsigned r = 0; r < ViewT::rank; ++r) layout.dimension[r] = view.extent(r);
+  tmp_t tmp(Kokkos::view_alloc(Kokkos::WithoutInitializing, "det_fill_random_tmp"), layout);
+  auto h_tmp = Kokkos::create_mirror_view(Kokkos::WithoutInitializing, tmp);  // no-op if host-accessible
 
-  // 2. Fill the flat host view deterministically
+  // Fill the flat host view deterministically
   pool_t pool(seed);
-  Kokkos::fill_random(Kokkos::Serial(), host_flat, pool, min, max);
+  auto gen = pool.get_state();
+  for (size_t i = 0; i < h_tmp.span(); ++i) {
+    h_tmp.data()[i] = Kokkos::rand<decltype(gen), scalar_t>::draw(gen, min, max);
+  }
+  pool.free_state(gen);
 
-  // 3. Allocate a flat, 1D contiguous view on the Device
-  Kokkos::View<scalar_t *, mem_space_t> device_flat("device_flat", total_elements);
+  // Copy over
+  Kokkos::deep_copy(tmp, h_tmp);
+  Kokkos::deep_copy(view, tmp);
 
-  // 4. Safe Cross-Space Copy: 1D contiguous to 1D contiguous always succeeds
-  exec_space_t exec{};
-  Kokkos::deep_copy(exec, device_flat, host_flat);
-
-  // 5. Device-Side Unpacking: Remap flat elements into the arbitrary multi-dim view layout
-  using LayoutType = typename ViewT::array_layout;
-  Kokkos::parallel_for(
-      "UnpackRandomToArbitraryLayout", Kokkos::RangePolicy<exec_space_t>(exec, 0, total_elements),
-      KOKKOS_LAMBDA(const size_t flat_idx) {
-        Kokkos::Array<int, Rank> coords{};
-        size_t temp_idx = flat_idx;
-
-        // Unroll the flat index into multi-dimensional coordinates based on layout
-        if (std::is_same_v<LayoutType, Kokkos::LayoutRight>) {
-          // Row-major: right-most dimension changes fastest
-          for (int r = Rank - 1; r >= 0; --r) {
-            coords[r] = temp_idx % view.extent(r);
-            temp_idx /= view.extent(r);
-          }
-        } else {
-          // Column-major or LayoutStride: left-most dimension changes fastest
-          for (int r = 0; r < Rank; ++r) {
-            coords[r] = temp_idx % view.extent(r);
-            temp_idx /= view.extent(r);
-          }
-        }
-
-        // Safely write to the view; layout mapping and padding are handled automatically
-        access_view_with_array(view, coords) = device_flat(flat_idx);
-      });
-
-  // 6. Fence to ensure the GPU completes unpacking before returning
-  exec.fence();
-#else
-  using exe_space_t = typename ViewT::execution_space;
-  using pool_t      = Kokkos::Random_XorShift64_Pool<exe_space_t>;
-
-  // We cannot do a deterministic fill, so do a normal one
-  pool_t pool(seed);
-  Kokkos::fill_random(view, pool, min, max);
-#endif
+  Kokkos::fence();
 }
 
 template <class ViewT>
