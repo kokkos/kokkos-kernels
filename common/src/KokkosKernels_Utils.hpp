@@ -1204,7 +1204,7 @@ void det_fill_random(const ViewT &view, uint64_t seed, typename ViewT::non_const
   // Create a contiguous host view mirror
   using tmp_t = Kokkos::View<data_t, Kokkos::LayoutRight, mem_space_t>;
   Kokkos::LayoutRight layout;
-  for (unsigned r = 0; r < ViewT::rank; ++r) layout.dimension[r] = view.extent(r);
+  for (unsigned r = 0; r < Rank; ++r) layout.dimension[r] = view.extent(r);
   tmp_t tmp(Kokkos::view_alloc(Kokkos::WithoutInitializing, "det_fill_random_tmp"), layout);
   auto h_tmp = Kokkos::create_mirror_view(Kokkos::WithoutInitializing, tmp);  // no-op if host-accessible
 
