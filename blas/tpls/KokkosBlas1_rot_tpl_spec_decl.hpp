@@ -137,41 +137,49 @@ KOKKOSBLAS1_ROT_TPL_SPEC_DECL_CUBLAS(Kokkos::complex<double>)
 namespace KokkosBlas {
 namespace Impl {
 
-#define KOKKOSBLAS1_ROT_TPL_SPEC_DECL_ROCBLAS(SCALAR)		                                                             \
-  template <bool ETI_SPEC_AVAIL>                                                                                             \
+
+template <class VectorView, class MagnitudeView, class ScalarView>
+void rocblas_rot_wrapper(Kokkos::HIP const& space, VectorView const& X, VectorView const& Y, MagnitudeView const& c, ScalarView const& s) {
+  using Scalar = typename VectorView::non_const_value_type;
+
+  KokkosBlas::Impl::RocBlasSingleton& s = KokkosBlas::Impl::RocBlasSingleton::singleton();
+  KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, space.hip_stream()));
+  if constexpr (std::is_same_v<Scalar, float>) {
+    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_srot(s.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data()));
+  } else if constexpr (std::is_same_v<Scalar, double>) {
+    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_drot(s.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data()));
+  } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<float>>) {
+    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_crot(s.handle, X.extent_int(0),
+						   reinterpret_cast<rocblas_float_complex*>(X.data()), 1,
+						   reinterpret_cast<rocblas_float_complex*>(Y.data()), 1, c.data(),
+						   reinterpret_cast<rocblas_float_complex*>(s.data())));
+  } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<double>>) {
+    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_zrot(s.handle, X.extent_int(0),
+						   reinterpret_cast<rocblas_double_complex*>(X.data()), 1,
+						   reinterpret_cast<rocblas_double_complex*>(Y.data()), 1, c.data(),
+						   reinterpret_cast<rocblas_double_complex*>(s.data())));
+  }
+  KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, NULL));
+}
+
+#define KOKKOSBLAS1_ROT_TPL_SPEC_DECL_ROCBLAS(SCALAR)		                                                           \
+  template <bool ETI_SPEC_AVAIL>                                                                                           \
   struct Rot<Kokkos::HIP, Kokkos::View<SCALAR*, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
-             Kokkos::View<typename KokkosKernels::ArithTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, Kokkos::HIP,           \
-			  Kokkos::MemoryTraits<Kokkos::Unmanaged>>,	                                                     \
-             Kokkos::View<SCALAR, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, true,          \
-             ETI_SPEC_AVAIL> {                                                                                               \
-    using VectorView    = Kokkos::View<SCALAR*, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;  \
-    using MagnitudeView = Kokkos::View<typename KokkosKernels::ArithTraits<SCALAR>::mag_type, Kokkos::LayoutLeft,            \
-				       Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                               \
-    using ScalarView    = Kokkos::View<SCALAR, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;   \
-    static void rot(Kokkos::HIP const& space, VectorView const& X, VectorView const& Y, MagnitudeView const& c,             \
-                    ScalarView const& s) {                                                                                   \
-      Kokkos::Profiling::pushRegion("KokkosBlas::rot[TPL_ROCBLAS," + KokkosKernels::ArithTraits<SCALAR>::name() + "]");      \
-      rot_print_specialization<Kokkos::HIP, VectorView, ScalarView>();                                                      \
-      KokkosBlas::Impl::RocBlasSingleton& s = KokkosBlas::Impl::RocBlasSingleton::singleton();                               \
-      KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, space.hip_stream()));                           \
-      if constexpr (std::is_same_v<SCALAR, float>) {                                                                         \
-	KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_srot(s.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data()); \
-      } else if constexpr (std::is_same_v<SCALAR, double>) {                                                                 \
-	KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_drot(s.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data()); \
-      } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<float>>) {                                                 \
-	KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_crot(s.handle, X.extent_int(0),                                            \
-						       reinterpret_cast<rocblas_float_complex*>(X.data()), 1,                \
-						       reinterpret_cast<rocblas_float_complex*>(Y.data()), 1, c.data(),      \
-						       reinterpret_cast<rocblas_float_complex*>(s.data()));                  \
-      } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<double>>) {                                                \
-	KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_zrot(s.handle, X.extent_int(0),                                            \
-						       reinterpret_cast<rocblas_double_complex*>(X.data()), 1,               \
-						       reinterpret_cast<rocblas_double_complex*>(Y.data()), 1, c.data(),     \
-						       reinterpret_cast<rocblas_double_complex*>(s.data()));                 \
-      }                                                                                                                      \
-      KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, NULL));                                                 \
-      Kokkos::Profiling::popRegion();                                                                                        \
-    }                                                                                                                        \
+             Kokkos::View<typename KokkosKernels::ArithTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, Kokkos::HIP,          \
+			  Kokkos::MemoryTraits<Kokkos::Unmanaged>>,	                                                   \
+             Kokkos::View<SCALAR, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, true,         \
+             ETI_SPEC_AVAIL> {                                                                                             \
+    using VectorView    = Kokkos::View<SCALAR*, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>; \
+    using MagnitudeView = Kokkos::View<typename KokkosKernels::ArithTraits<SCALAR>::mag_type, Kokkos::LayoutLeft,          \
+				       Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                              \
+    using ScalarView    = Kokkos::View<SCALAR, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;  \
+    static void rot(Kokkos::HIP const& space, VectorView const& X, VectorView const& Y, MagnitudeView const& c,            \
+                    ScalarView const& s) {                                                                                 \
+      Kokkos::Profiling::pushRegion("KokkosBlas::rot[TPL_ROCBLAS," + KokkosKernels::ArithTraits<SCALAR>::name() + "]");    \
+      rot_print_specialization<Kokkos::HIP, VectorView, ScalarView>();                                                     \
+      rocblas_rot_wrapper(space, X, Y, c, s);                                                                              \
+      Kokkos::Profiling::popRegion();                                                                                      \
+    }                                                                                                                      \
   };
 
 KOKKOSBLAS1_ROT_TPL_SPEC_DECL_ROCBLAS(float)
