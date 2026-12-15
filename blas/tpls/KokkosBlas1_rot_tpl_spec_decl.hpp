@@ -79,19 +79,21 @@ namespace Impl {
 
 template <class VectorView, class MagnitudeView, class ScalarView>
 void cublas_rot_wrapper(Kokkos::Cuda const& space, VectorView const& X, VectorView const& Y, MagnitudeView const& c, ScalarView const& s) {
+  using Scalar = typename VectorView::non_const_value_type;
+
   KokkosBlas::Impl::CudaBlasSingleton& singleton = KokkosBlas::Impl::CudaBlasSingleton::singleton();
   KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetStream(singleton.handle, space.cuda_stream()));
   cublasPointerMode_t pointer_mode;
   KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasGetPointerMode(singleton.handle, &pointer_mode));
   KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetPointerMode(singleton.handle, CUBLAS_POINTER_MODE_DEVICE));
-  if constexpr (std::is_same_v<SCALAR, float>) {
+  if constexpr (std::is_same_v<Scalar, float>) {
     cublasSrot(singleton.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data());
-  } else if constexpr (std::is_same_v<SCALAR, double>) {
+  } else if constexpr (std::is_same_v<Scalar, double>) {
     cublasDrot(singleton.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data());
-  } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<float>>) {
+  } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<float>>) {
     cublasCrot(singleton.handle, X.extent_int(0), reinterpret_cast<cuComplex*>(X.data()), 1,
 	       reinterpret_cast<cuComplex*>(Y.data()), 1, c.data(), reinterpret_cast<cuComplex*>(s.data()));
-  } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<double>>) {
+  } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<double>>) {
     cublasZrot(singleton.handle, X.extent_int(0), reinterpret_cast<cuDoubleComplex*>(X.data()), 1,
 	       reinterpret_cast<cuDoubleComplex*>(Y.data()), 1, c.data(),
 	       reinterpret_cast<cuDoubleComplex*>(s.data()));
