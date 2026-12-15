@@ -4,6 +4,8 @@
 #ifndef KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_HPP_
 #define KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_HPP_
 
+#include <KokkosKenrels_ArithTraits.hpp>
+
 namespace KokkosBlas {
 namespace Impl {
 
@@ -26,31 +28,30 @@ inline void swap_print_specialization() {
 namespace KokkosBlas {
 namespace Impl {
 
-#define KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_BLAS(SCALAR, LAYOUT) \
-  template <typename ExecSpace, bool ETI_SPEC_AVAIL> \
-    requires(std::is_same_v<typename ExecSpace::memory_space, Kokkos::HostSpace>) \
-  struct Swap<ExecSpace, \
-              Kokkos::View<SCALAR*, LAYOUT, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
-              Kokkos::View<SCALAR*, LAYOUT, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, true, \
-              ETI_SPEC_AVAIL> { \
-    using XVector = Kokkos::View<SCALAR*, LAYOUT, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>; \
-    using YVector = Kokkos::View<SCALAR*, LAYOUT, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>; \
-    static void swap(ExecSpace const& /*space*/, XVector const& X, YVector const& Y) { \
+#define KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_BLAS(SCALAR, LAYOUT)                                                           \
+  template <typename ExecSpace, bool ETI_SPEC_AVAIL>                                                                  \
+    requires(std::is_same_v<typename ExecSpace::memory_space, Kokkos::HostSpace>)                                     \
+  struct Swap<ExecSpace, Kokkos::View<SCALAR*, LAYOUT, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>,           \
+              Kokkos::View<SCALAR*, LAYOUT, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, true,                \
+              ETI_SPEC_AVAIL> {                                                                                       \
+    using XVector = Kokkos::View<SCALAR*, LAYOUT, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                \
+    using YVector = Kokkos::View<SCALAR*, LAYOUT, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                \
+    static void swap(ExecSpace const& /*space*/, XVector const& X, YVector const& Y) {                                \
       Kokkos::Profiling::pushRegion("KokkosBlas::swap[TPL_BLAS," + KokkosKernels::ArithTraits<SCALAR>::name() + "]"); \
-      if constexpr (std::is_same_v<SCALAR, float>) {				\
-	HostBlas<float>::swap(X.extent_int(0), X.data(), 1, Y.data(), 1); \
-      } else if constexpr (std::is_same_v<SCALAR, double>) { \
-	HostBlas<double>::swap(X.extent_int(0), X.data(), 1, Y.data(), 1); \
-      } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<float>>) { \
-	HostBlas<std::complex<float>>::swap(X.extent_int(0), reinterpret_cast<std::complex<float>*>(X.data()), 1, \
-					    reinterpret_cast<std::complex<float>*>(Y.data()), 1); \
-      } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<double>>) { \
-	HostBlas<std::complex<double>>::swap(X.extent_int(0), reinterpret_cast<std::complex<double>*>(X.data()), 1, \
-					     reinterpret_cast<std::complex<double>*>(Y.data()), 1); \
-      } \
-      Kokkos::Profiling::popRegion(); \
-    } \
-};
+      if constexpr (std::is_same_v<SCALAR, float>) {                                                                  \
+        HostBlas<float>::swap(X.extent_int(0), X.data(), 1, Y.data(), 1);                                             \
+      } else if constexpr (std::is_same_v<SCALAR, double>) {                                                          \
+        HostBlas<double>::swap(X.extent_int(0), X.data(), 1, Y.data(), 1);                                            \
+      } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<float>>) {                                          \
+        HostBlas<std::complex<float>>::swap(X.extent_int(0), reinterpret_cast<std::complex<float>*>(X.data()), 1,     \
+                                            reinterpret_cast<std::complex<float>*>(Y.data()), 1);                     \
+      } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<double>>) {                                         \
+        HostBlas<std::complex<double>>::swap(X.extent_int(0), reinterpret_cast<std::complex<double>*>(X.data()), 1,   \
+                                             reinterpret_cast<std::complex<double>*>(Y.data()), 1);                   \
+      }                                                                                                               \
+      Kokkos::Profiling::popRegion();                                                                                 \
+    }                                                                                                                 \
+  };
 
 KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_BLAS(float, Kokkos::LayoutLeft)
 KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_BLAS(float, Kokkos::LayoutRight)
@@ -87,13 +88,17 @@ void cublas_swap_wrapper(Kokkos::Cuda const& space, XVector const& X, YVector co
   } else if constexpr (std::is_same_v<Scalar, double>) {
     KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasDswap(singleton.handle, X.extent_int(0), X.data(), 1, Y.data(), 1));
   } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<float>>) {
-    KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasCswap(singleton.handle, X.extent_int(0), reinterpret_cast<cuComplex*>(X.data()), 1, reinterpret_cast<cuComplex*>(Y.data()), 1));
+    KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasCswap(singleton.handle, X.extent_int(0),
+                                                 reinterpret_cast<cuComplex*>(X.data()), 1,
+                                                 reinterpret_cast<cuComplex*>(Y.data()), 1));
   } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<double>>) {
-    KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasZswap(singleton.handle, X.extent_int(0), reinterpret_cast<cuDoubleComplex*>(X.data()), 1, reinterpret_cast<cuDoubleComplex*>(Y.data()), 1));
+    KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasZswap(singleton.handle, X.extent_int(0),
+                                                 reinterpret_cast<cuDoubleComplex*>(X.data()), 1,
+                                                 reinterpret_cast<cuDoubleComplex*>(Y.data()), 1));
   }
 }
 
-#define KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_CUBLAS(SCALAR, LAYOUT)		\
+#define KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_CUBLAS(SCALAR, LAYOUT)                                                     \
   template <bool ETI_SPEC_AVAIL>                                                                                  \
   struct Swap<Kokkos::Cuda, Kokkos::View<SCALAR*, LAYOUT, Kokkos::Cuda, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
               Kokkos::View<SCALAR*, LAYOUT, Kokkos::Cuda, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, true,         \
@@ -101,9 +106,10 @@ void cublas_swap_wrapper(Kokkos::Cuda const& space, XVector const& X, YVector co
     using XVector = Kokkos::View<SCALAR*, LAYOUT, Kokkos::Cuda, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;         \
     using YVector = Kokkos::View<SCALAR*, LAYOUT, Kokkos::Cuda, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;         \
     static void swap(Kokkos::Cuda const& space, XVector const& X, YVector const& Y) {                             \
-      Kokkos::Profiling::pushRegion("KokkosBlas::swap[TPL_CUBLAS," + KokkosKernels::ArithTraits<SCALAR>::name() + "]");                                       \
+      Kokkos::Profiling::pushRegion("KokkosBlas::swap[TPL_CUBLAS," + KokkosKernels::ArithTraits<SCALAR>::name() + \
+                                    "]");                                                                         \
       swap_print_specialization<Kokkos::Cuda, XVector, YVector>();                                                \
-      cublas_swap_wrapper(space, X, Y);					\
+      cublas_swap_wrapper(space, X, Y);                                                                           \
       Kokkos::Profiling::popRegion();                                                                             \
     }                                                                                                             \
   };
@@ -141,25 +147,30 @@ void rocblas_swap_warpper(Kokkos::HIP const& space, XVector& const X, YVector& c
   } else if constexpr (std::is_same_v<Scalar, double>) {
     KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_dswap(singleton.handle, X.extent_int(0), X.data(), 1, Y.data(), 1));
   } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<float>>) {
-    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_cswap(singleton.handle, X.extent_int(0), reinterpret_cast<rocblas_float_complex*>(X.data()), 1, reinterpret_cast<rocblas_float_complex*>(Y.data()), 1));
+    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_cswap(singleton.handle, X.extent_int(0),
+                                                    reinterpret_cast<rocblas_float_complex*>(X.data()), 1,
+                                                    reinterpret_cast<rocblas_float_complex*>(Y.data()), 1));
   } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<double>>) {
-    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_zswap(singleton.handle, X.extent_int(0), reinterpret_cast<rocblas_double_complex*>(X.data()), 1, reinterpret_cast<rocblas_double_complex*>(Y.data()), 1));
+    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_zswap(singleton.handle, X.extent_int(0),
+                                                    reinterpret_cast<rocblas_double_complex*>(X.data()), 1,
+                                                    reinterpret_cast<rocblas_double_complex*>(Y.data()), 1));
   }
 }
 
-#define KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_ROCBLAS(LAYOUT)                                                              \
-  template <bool ETI_SPEC_AVAIL>                                                                                     \
-  struct Swap<Kokkos::HIP, Kokkos::View<double*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>,      \
-              Kokkos::View<double*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, true,             \
-              ETI_SPEC_AVAIL> {                                                                                      \
-    using XVector = Kokkos::View<double*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;             \
-    using YVector = Kokkos::View<double*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;             \
-    static void swap(Kokkos::HIP const& space, XVector const& X, YVector const& Y) {                                 \
-      Kokkos::Profiling::pushRegion("KokkosBlas::swap[TPL_ROCBLAS," + KokkosKernels::ArithTraits<SCALAR>::name() + "]");                                         \
-      swap_print_specialization<Kokkos::HIP, XVector, YVector>();                                                    \
-      rocblas_swap_wrapper(space, X, Y);\
-      Kokkos::Profiling::popRegion();                                                                                \
-    }                                                                                                                \
+#define KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_ROCBLAS(LAYOUT)                                                             \
+  template <bool ETI_SPEC_AVAIL>                                                                                   \
+  struct Swap<Kokkos::HIP, Kokkos::View<double*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>,    \
+              Kokkos::View<double*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, true,           \
+              ETI_SPEC_AVAIL> {                                                                                    \
+    using XVector = Kokkos::View<double*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;           \
+    using YVector = Kokkos::View<double*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;           \
+    static void swap(Kokkos::HIP const& space, XVector const& X, YVector const& Y) {                               \
+      Kokkos::Profiling::pushRegion("KokkosBlas::swap[TPL_ROCBLAS," + KokkosKernels::ArithTraits<SCALAR>::name() + \
+                                    "]");                                                                          \
+      swap_print_specialization<Kokkos::HIP, XVector, YVector>();                                                  \
+      rocblas_swap_wrapper(space, X, Y);                                                                           \
+      Kokkos::Profiling::popRegion();                                                                              \
+    }                                                                                                              \
   };
 
 KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_ROCBLAS(float, Kokkos::LayoutLeft)
