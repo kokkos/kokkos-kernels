@@ -19,16 +19,15 @@ namespace Impl {
 
 // Generic Host side BLAS (could be MKL or whatever)
 #ifdef KOKKOSKERNELS_ENABLE_TPL_BLAS
-#define KOKKOSBLAS1_ROT_TPL_SPEC_AVAIL_BLAS(SCALAR)                                                              \
-  template <typename ExecSpace>                                                                                  \
-    requires std::is_same_v<typename ExecSpace::memory_space, Kokkos::HostSpace>                                 \
-  struct rot_tpl_spec_avail<                                                                                     \
-      ExecSpace,                                                                                                 \
-      Kokkos::View<SCALAR*, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>,             \
-      Kokkos::View<typename KokkosKernels::ArithTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, ExecSpace,         \
-                   Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                     \
-      Kokkos::View<SCALAR, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>> {            \
-    enum : bool { value = true };                                                                                \
+#define KOKKOSBLAS1_ROT_TPL_SPEC_AVAIL_BLAS(SCALAR)                                                             \
+  template <typename ExecSpace>                                                                                 \
+    requires std::is_same_v<typename ExecSpace::memory_space, Kokkos::HostSpace>                                \
+  struct rot_tpl_spec_avail<                                                                                    \
+      ExecSpace, Kokkos::View<SCALAR*, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<typename KokkosKernels::ArithTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, ExecSpace,        \
+                   Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                    \
+      Kokkos::View<SCALAR, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>> {           \
+    enum : bool { value = true };                                                                               \
   };
 
 KOKKOSBLAS1_ROT_TPL_SPEC_AVAIL_BLAS(double)
@@ -57,15 +56,14 @@ KOKKOSBLAS1_ROT_TPL_SPEC_AVAIL_CUBLAS(Kokkos::complex<float>)
 
 // rocBLAS
 #ifdef KOKKOSKERNELS_ENABLE_TPL_ROCBLAS
-#define KOKKOSBLAS1_ROT_TPL_SPEC_AVAIL_ROCBLAS(SCALAR)                                                     \
-  template <>                                                                                              \
-  struct rot_tpl_spec_avail<                                                                               \
-      Kokkos::HIP,                                                                                         \
-      Kokkos::View<SCALAR*, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>,     \
-      Kokkos::View<typename KokkosKernels::ArithTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, Kokkos::HIP, \
-                   Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                               \
-      Kokkos::View<SCALAR, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>> {	   \
-    enum : bool { value = true };                                                                          \
+#define KOKKOSBLAS1_ROT_TPL_SPEC_AVAIL_ROCBLAS(SCALAR)                                                              \
+  template <>                                                                                                       \
+  struct rot_tpl_spec_avail<                                                                                        \
+      Kokkos::HIP, Kokkos::View<SCALAR*, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<typename KokkosKernels::ArithTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, Kokkos::HIP,          \
+                   Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                        \
+      Kokkos::View<SCALAR, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>> {             \
+    enum : bool { value = true };                                                                                   \
   };
 
 KOKKOSBLAS1_ROT_TPL_SPEC_AVAIL_ROCBLAS(double)
