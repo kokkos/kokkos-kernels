@@ -77,6 +77,28 @@ KOKKOSBLAS1_ROT_TPL_SPEC_DECL_BLAS(Kokkos::complex<double>)
 namespace KokkosBlas {
 namespace Impl {
 
+template <class VectorView, class MagnitudeView, class ScalarView>
+void cublas_rot_wrapper(Kokkos::Cuda const& space, VectorView const& X, VectorView const& Y, MagnitudeView const& c, ScalarView const& s) {
+  KokkosBlas::Impl::CudaBlasSingleton& singleton = KokkosBlas::Impl::CudaBlasSingleton::singleton();
+  KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetStream(singleton.handle, space.cuda_stream()));
+  cublasPointerMode_t pointer_mode;
+  KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasGetPointerMode(singleton.handle, &pointer_mode));
+  KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetPointerMode(singleton.handle, CUBLAS_POINTER_MODE_DEVICE));
+  if constexpr (std::is_same_v<SCALAR, float>) {
+    cublasSrot(singleton.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data());
+  } else if constexpr (std::is_same_v<SCALAR, double>) {
+    cublasDrot(singleton.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data());
+  } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<float>>) {
+    cublasCrot(singleton.handle, X.extent_int(0), reinterpret_cast<cuComplex*>(X.data()), 1,
+	       reinterpret_cast<cuComplex*>(Y.data()), 1, c.data(), reinterpret_cast<cuComplex*>(s.data()));
+  } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<double>>) {
+    cublasZrot(singleton.handle, X.extent_int(0), reinterpret_cast<cuDoubleComplex*>(X.data()), 1,
+	       reinterpret_cast<cuDoubleComplex*>(Y.data()), 1, c.data(),
+	       reinterpret_cast<cuDoubleComplex*>(s.data()));
+  }
+  KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetPointerMode(singleton.handle, pointer_mode));
+}
+
 #define KOKKOSBLAS1_ROT_TPL_SPEC_DECL_CUBLAS(SCALAR)		                                                             \
   template <bool ETI_SPEC_AVAIL>                                                                                             \
   struct Rot<Kokkos::Cuda, Kokkos::View<SCALAR*, Kokkos::LayoutLeft, Kokkos::Cuda, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
@@ -92,24 +114,7 @@ namespace Impl {
                     ScalarView const& s) {                                                                                   \
       Kokkos::Profiling::pushRegion("KokkosBlas::rot[TPL_CUBLAS," + KokkosKernels::ArithTraits<SCALAR>::name() + "]");       \
       rot_print_specialization<Kokkos::Cuda, VectorView, ScalarView>();                                                      \
-      KokkosBlas::Impl::CudaBlasSingleton& singleton = KokkosBlas::Impl::CudaBlasSingleton::singleton();                     \
-      KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetStream(singleton.handle, space.cuda_stream()));                              \
-      cublasPointerMode_t pointer_mode;                                                                                      \
-      KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasGetPointerMode(singleton.handle, &pointer_mode));                               \
-      KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetPointerMode(singleton.handle, CUBLAS_POINTER_MODE_DEVICE));                  \
-      if constexpr (std::is_same_v<SCALAR, float>) {                                                                         \
-        cublasSrot(singleton.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data());                         \
-      } else if constexpr (std::is_same_v<SCALAR, double>) {                                                                 \
-        cublasDrot(singleton.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data());                         \
-      } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<float>>) {                                                 \
-	cublasCrot(singleton.handle, X.extent_int(0), reinterpret_cast<cuComplex*>(X.data()), 1,                             \
-                   reinterpret_cast<cuComplex*>(Y.data()), 1, c.data(), reinterpret_cast<cuComplex*>(s.data()));             \
-      } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<double>>) {                                                \
-        cublasZrot(singleton.handle, X.extent_int(0), reinterpret_cast<cuDoubleComplex*>(X.data()), 1,                       \
-                   reinterpret_cast<cuDoubleComplex*>(Y.data()), 1, c.data(),                                                \
-                   reinterpret_cast<cuDoubleComplex*>(s.data()));                                                            \
-      }                                                                                                                      \
-      KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetPointerMode(singleton.handle, pointer_mode));                                \
+      cublas_rot_wrapper(space, X, Y, c, s);                                                                                 \
       Kokkos::Profiling::popRegion();                                                                                        \
     }                                                                                                                        \
   };
@@ -148,9 +153,9 @@ namespace Impl {
       KokkosBlas::Impl::RocBlasSingleton& s = KokkosBlas::Impl::RocBlasSingleton::singleton();                               \
       KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, space.hip_stream()));                           \
       if constexpr (std::is_same_v<SCALAR, float>) {                                                                         \
-	KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_srot(s.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data());
+	KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_srot(s.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data()); \
       } else if constexpr (std::is_same_v<SCALAR, double>) {                                                                 \
-	KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_drot(s.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data());
+	KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_drot(s.handle, X.extent_int(0), X.data(), 1, Y.data(), 1, c.data(), s.data()); \
       } else if constexpr (std::is_same_v<SCALAR, Kokkos::complex<float>>) {                                                 \
 	KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_crot(s.handle, X.extent_int(0),                                            \
 						       reinterpret_cast<rocblas_float_complex*>(X.data()), 1,                \
