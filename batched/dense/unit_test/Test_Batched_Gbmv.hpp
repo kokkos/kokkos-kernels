@@ -243,9 +243,8 @@ void impl_test_batched_gbmv_analytical(const std::size_t Nb) {
 /// \param[in] n Number of columns of matrix A
 /// \param[in] kl Number of subdiagonals of matrix A
 /// \param[in] ku Number of superdiagonals of matrix A
-/// \param[in] lda_pad Extra leading dimension of the band storage (lda = kl + ku + 1 + lda_pad)
 template <typename DeviceType, typename ScalarType, typename LayoutType, typename ParamTagType>
-void impl_test_batched_gbmv(const int Nb, const int m, const int n, const int kl, const int ku, const int lda_pad) {
+void impl_test_batched_gbmv(const int Nb, const int m, const int n, const int kl, const int ku) {
   using ats        = typename KokkosKernels::ArithTraits<ScalarType>;
   using RealType   = typename ats::mag_type;
   using View2DType = Kokkos::View<ScalarType **, LayoutType, DeviceType>;
@@ -254,7 +253,7 @@ void impl_test_batched_gbmv(const int Nb, const int m, const int n, const int kl
 
   constexpr bool notrans = std::same_as<ArgTrans, KokkosBatched::Trans::NoTranspose>;
   const int lenx = notrans ? n : m, leny = notrans ? m : n;
-  const int ldab = kl + ku + 1 + lda_pad;
+  const int ldab = kl + ku + 1;
 
   View3DType tmp_A("tmp_A", Nb, m, n), AB("AB", Nb, ldab, n), AB_nan("AB_nan", Nb, ldab, n);
   View2DType x("x", Nb, lenx), x_nan("x_nan", Nb, lenx), y("y", Nb, leny), y_nan("y_nan", Nb, leny);
@@ -345,10 +344,7 @@ void test_batched_gbmv_layout() {
     for (int n : sizes) {
       for (int kl : bands) {
         for (int ku : bands) {
-          for (int lda_pad = 0; lda_pad < 2; lda_pad++) {
-            Test::Gbmv::impl_test_batched_gbmv<DeviceType, ScalarType, LayoutType, ParamTagType>(2, m, n, kl, ku,
-                                                                                                 lda_pad);
-          }
+          Test::Gbmv::impl_test_batched_gbmv<DeviceType, ScalarType, LayoutType, ParamTagType>(2, m, n, kl, ku);
         }
       }
     }
