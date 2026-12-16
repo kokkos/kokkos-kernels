@@ -137,7 +137,7 @@ namespace KokkosBlas {
 namespace Impl {
 
 template <class XVector, class YVector>
-void rocblas_swap_warpper(Kokkos::HIP const& space, XVector& const X, YVector& const Y) {
+void rocblas_swap_warpper(Kokkos::HIP const& space, XVector const& X, YVector const& Y) {
   using Scalar = typename XVector::non_const_value_type;
 
   KokkosBlas::Impl::RocBlasSingleton& singleton = KokkosBlas::Impl::RocBlasSingleton::singleton();
@@ -157,13 +157,13 @@ void rocblas_swap_warpper(Kokkos::HIP const& space, XVector& const X, YVector& c
   }
 }
 
-#define KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_ROCBLAS(LAYOUT)                                                             \
+#define KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_ROCBLAS(SCALAR, LAYOUT)                                                     \
   template <bool ETI_SPEC_AVAIL>                                                                                   \
-  struct Swap<Kokkos::HIP, Kokkos::View<double*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>,    \
-              Kokkos::View<double*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, true,           \
+  struct Swap<Kokkos::HIP, Kokkos::View<SCALAR*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>,    \
+              Kokkos::View<SCALAR*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, true,           \
               ETI_SPEC_AVAIL> {                                                                                    \
-    using XVector = Kokkos::View<double*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;           \
-    using YVector = Kokkos::View<double*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;           \
+    using XVector = Kokkos::View<SCALAR*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;           \
+    using YVector = Kokkos::View<SCALAR*, LAYOUT, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;           \
     static void swap(Kokkos::HIP const& space, XVector const& X, YVector const& Y) {                               \
       Kokkos::Profiling::pushRegion("KokkosBlas::swap[TPL_ROCBLAS," + KokkosKernels::ArithTraits<SCALAR>::name() + \
                                     "]");                                                                          \
