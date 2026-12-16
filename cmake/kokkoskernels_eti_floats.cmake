@@ -18,11 +18,13 @@ kokkoskernels_add_option("INST_HALF" OFF BOOL
 kokkoskernels_add_option("INST_BHALF" OFF BOOL
   "Whether to pre instantiate kernels for the scalar type Kokkos::Experimental::bhalf_t.  Disabling this may increase build times. Default: OFF")
 
-# half_t is a distinct 16-bit type iff Kokkos defines KOKKOS_HAS_NATIVE_HALF_TYPE
-check_kokkos_cxx_symbol_exists(KOKKOS_HAS_NATIVE_HALF_TYPE "Kokkos_Macros.hpp" HAVE_NATIVE_HALF_TYPE)
-if(KOKKOSKERNELS_INST_HALF AND NOT HAVE_NATIVE_HALF_TYPE)
-  message(WARNING "Kokkos::Experimental::half_t is an alias for float in this Kokkos build; disabling KokkosKernels_INST_HALF")
-  set(KOKKOSKERNELS_INST_HALF OFF)
+# If user requests scalar=half_t, check whether half is a natively supported type (not typedef to float)
+if(KOKKOSKERNELS_INST_HALF)
+  check_kokkos_cxx_symbol_exists(KOKKOS_HAS_NATIVE_HALF_TYPE "Kokkos_Macros.hpp" HAVE_NATIVE_HALF_TYPE)
+  if(NOT HAVE_NATIVE_HALF_TYPE)
+    message(WARNING "Kokkos::Experimental::half_t is an alias for float in this Kokkos build; disabling KokkosKernels_INST_HALF")
+    set(KOKKOSKERNELS_INST_HALF OFF)
+  endif()
 endif()
 
 if(KOKKOSKERNELS_INST_HALF)
