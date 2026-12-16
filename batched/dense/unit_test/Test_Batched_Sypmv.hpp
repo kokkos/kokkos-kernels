@@ -74,7 +74,12 @@ struct Functor_BatchedSypmv {
     int info_sum                      = 0;
     Kokkos::Profiling::pushRegion(name.c_str());
     const int league_size = m_ap.extent_int(0);
-    Kokkos::TeamPolicy<execution_space> policy(league_size, Kokkos::AUTO);
+    using policy_type     = Kokkos::TeamPolicy<execution_space>;
+    // Use vector length > 1 (if supported) to test the nested parallelism (ThreadVectorRange) in Team mode
+    const int vector_length = std::same_as<ArgMode, KokkosBatched::Mode::Serial>
+                                  ? 1
+                                  : Kokkos::min(8, static_cast<int>(policy_type::vector_length_max()));
+    policy_type policy(league_size, Kokkos::AUTO, vector_length);
     Kokkos::parallel_reduce(name.c_str(), policy, *this, info_sum);
     Kokkos::Profiling::popRegion();
     return info_sum;
