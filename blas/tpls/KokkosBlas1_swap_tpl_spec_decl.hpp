@@ -137,7 +137,7 @@ namespace KokkosBlas {
 namespace Impl {
 
 template <class XVector, class YVector>
-void rocblas_swap_warpper(Kokkos::HIP const& space, XVector const& X, YVector const& Y) {
+void rocblas_swap_wrapper(Kokkos::HIP const& space, XVector const& X, YVector const& Y) {
   using Scalar = typename XVector::non_const_value_type;
 
   KokkosBlas::Impl::RocBlasSingleton& singleton = KokkosBlas::Impl::RocBlasSingleton::singleton();
