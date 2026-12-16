@@ -4,7 +4,7 @@
 #ifndef KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_HPP_
 #define KOKKOSBLAS1_SWAP_TPL_SPEC_DECL_HPP_
 
-#include <KokkosKenrels_ArithTraits.hpp>
+#include <KokkosKernels_ArithTraits.hpp>
 
 namespace KokkosBlas {
 namespace Impl {
