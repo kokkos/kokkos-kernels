@@ -380,11 +380,11 @@ TEST_F(TestCategory, test_batched_serial_sypmv_f_l_float) {
   test_batched_sypmv<TestDevice, float, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_f_u_float) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Serial>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::Serial>;
   test_batched_sypmv<TestDevice, float, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_t_l_float) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Serial>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::Serial>;
   test_batched_sypmv<TestDevice, float, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_t_u_float) {
@@ -396,11 +396,11 @@ TEST_F(TestCategory, test_batched_team_sypmv_f_l_float) {
   test_batched_sypmv<TestDevice, float, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_f_u_float) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Team>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::Team>;
   test_batched_sypmv<TestDevice, float, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_t_l_float) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Team>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::Team>;
   test_batched_sypmv<TestDevice, float, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_t_u_float) {
@@ -412,11 +412,11 @@ TEST_F(TestCategory, test_batched_team_vector_sypmv_f_l_float) {
   test_batched_sypmv<TestDevice, float, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_f_u_float) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::TeamVector>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::TeamVector>;
   test_batched_sypmv<TestDevice, float, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_t_l_float) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::TeamVector>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::TeamVector>;
   test_batched_sypmv<TestDevice, float, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_t_u_float) {
@@ -431,11 +431,11 @@ TEST_F(TestCategory, test_batched_serial_sypmv_f_l_double) {
   test_batched_sypmv<TestDevice, double, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_f_u_double) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Serial>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::Serial>;
   test_batched_sypmv<TestDevice, double, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_t_l_double) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Serial>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::Serial>;
   test_batched_sypmv<TestDevice, double, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_t_u_double) {
@@ -447,11 +447,11 @@ TEST_F(TestCategory, test_batched_team_sypmv_f_l_double) {
   test_batched_sypmv<TestDevice, double, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_f_u_double) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Team>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::Team>;
   test_batched_sypmv<TestDevice, double, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_t_l_double) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Team>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::Team>;
   test_batched_sypmv<TestDevice, double, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_t_u_double) {
@@ -463,11 +463,11 @@ TEST_F(TestCategory, test_batched_team_vector_sypmv_f_l_double) {
   test_batched_sypmv<TestDevice, double, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_f_u_double) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::TeamVector>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::TeamVector>;
   test_batched_sypmv<TestDevice, double, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_t_l_double) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::TeamVector>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::TeamVector>;
   test_batched_sypmv<TestDevice, double, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_t_u_double) {
@@ -482,11 +482,11 @@ TEST_F(TestCategory, test_batched_serial_sypmv_f_l_half) {
   test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_f_u_half) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Serial>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::Serial>;
   test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_t_l_half) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Serial>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::Serial>;
   test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_t_u_half) {
@@ -498,11 +498,11 @@ TEST_F(TestCategory, test_batched_team_sypmv_f_l_half) {
   test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_f_u_half) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Team>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::Team>;
   test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_t_l_half) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Team>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::Team>;
   test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_t_u_half) {
@@ -514,11 +514,11 @@ TEST_F(TestCategory, test_batched_team_vector_sypmv_f_l_half) {
   test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_f_u_half) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::TeamVector>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::TeamVector>;
   test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_t_l_half) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::TeamVector>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::TeamVector>;
   test_batched_sypmv<TestDevice, Kokkos::Experimental::half_t, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_t_u_half) {
@@ -533,11 +533,11 @@ TEST_F(TestCategory, test_batched_serial_sypmv_f_l_fcomplex) {
   test_batched_sypmv<TestDevice, Kokkos::complex<float>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_f_u_fcomplex) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Serial>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::Serial>;
   test_batched_sypmv<TestDevice, Kokkos::complex<float>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_t_l_fcomplex) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Serial>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::Serial>;
   test_batched_sypmv<TestDevice, Kokkos::complex<float>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_t_u_fcomplex) {
@@ -549,11 +549,11 @@ TEST_F(TestCategory, test_batched_team_sypmv_f_l_fcomplex) {
   test_batched_sypmv<TestDevice, Kokkos::complex<float>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_f_u_fcomplex) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Team>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::Team>;
   test_batched_sypmv<TestDevice, Kokkos::complex<float>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_t_l_fcomplex) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Team>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::Team>;
   test_batched_sypmv<TestDevice, Kokkos::complex<float>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_t_u_fcomplex) {
@@ -565,11 +565,11 @@ TEST_F(TestCategory, test_batched_team_vector_sypmv_f_l_fcomplex) {
   test_batched_sypmv<TestDevice, Kokkos::complex<float>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_f_u_fcomplex) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::TeamVector>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::TeamVector>;
   test_batched_sypmv<TestDevice, Kokkos::complex<float>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_t_l_fcomplex) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::TeamVector>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::TeamVector>;
   test_batched_sypmv<TestDevice, Kokkos::complex<float>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_t_u_fcomplex) {
@@ -584,11 +584,11 @@ TEST_F(TestCategory, test_batched_serial_sypmv_f_l_dcomplex) {
   test_batched_sypmv<TestDevice, Kokkos::complex<double>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_f_u_dcomplex) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Serial>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::Serial>;
   test_batched_sypmv<TestDevice, Kokkos::complex<double>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_t_l_dcomplex) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Serial>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::Serial>;
   test_batched_sypmv<TestDevice, Kokkos::complex<double>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_serial_sypmv_t_u_dcomplex) {
@@ -600,11 +600,11 @@ TEST_F(TestCategory, test_batched_team_sypmv_f_l_dcomplex) {
   test_batched_sypmv<TestDevice, Kokkos::complex<double>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_f_u_dcomplex) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::Team>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::Team>;
   test_batched_sypmv<TestDevice, Kokkos::complex<double>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_t_l_dcomplex) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::Team>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::Team>;
   test_batched_sypmv<TestDevice, Kokkos::complex<double>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_sypmv_t_u_dcomplex) {
@@ -616,11 +616,11 @@ TEST_F(TestCategory, test_batched_team_vector_sypmv_f_l_dcomplex) {
   test_batched_sypmv<TestDevice, Kokkos::complex<double>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_f_u_dcomplex) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Upper, Mode::TeamVector>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Upper, Mode::TeamVector>;
   test_batched_sypmv<TestDevice, Kokkos::complex<double>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_t_l_dcomplex) {
-  using param_tag_type = ::Test::Sypmv::ParamTag<false, Uplo::Lower, Mode::TeamVector>;
+  using param_tag_type = ::Test::Sypmv::ParamTag<true, Uplo::Lower, Mode::TeamVector>;
   test_batched_sypmv<TestDevice, Kokkos::complex<double>, param_tag_type>();
 }
 TEST_F(TestCategory, test_batched_team_vector_sypmv_t_u_dcomplex) {
