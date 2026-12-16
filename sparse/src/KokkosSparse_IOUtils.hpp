@@ -16,6 +16,10 @@
 #include <regex>
 #include <random>
 
+// NOTE: When used with the CommonParent gtest base class, which sets
+// a seed for every test, the functions in this header should give repeatable
+// results.
+
 namespace KokkosSparse {
 namespace Impl {
 

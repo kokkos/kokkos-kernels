@@ -1170,24 +1170,6 @@ KOKKOS_INLINE_FUNCTION T *alignPtrTo(InPtr *p) {
                                (ptrValNew - ptrVal));
 }
 
-namespace Detail {
-// Internal helper that performs the actual variadic expansion
-template <class ViewT, std::size_t... Is>
-KOKKOS_INLINE_FUNCTION auto &access_view_with_array_impl(ViewT view, const Kokkos::Array<int, ViewT::rank> &arr,
-                                                         std::index_sequence<Is...>) {
-  // Expands Is... into exactly ViewT::rank arguments matching the indices
-  return view(arr[Is]...);
-}
-
-}  // namespace Detail
-
-// The clean user-facing inline function
-template <class ViewT>
-KOKKOS_INLINE_FUNCTION auto &access_view_with_array(ViewT view, const Kokkos::Array<int, ViewT::rank> &arr) {
-  // Generates a compile-time sequence: 0, 1, 2, ..., (Rank - 1)
-  return Detail::access_view_with_array_impl(view, arr, std::make_index_sequence<ViewT::rank>{});
-}
-
 // Deterministic fill_random
 template <class ViewT>
 void det_fill_random(const ViewT &view, uint64_t seed, typename ViewT::non_const_value_type min,
