@@ -129,7 +129,12 @@ void test_merge_path_team(const std::vector<T> &_a, const std::vector<T> &_b,
   }
 
   // run merge
-  Kokkos::parallel_for(Policy(leagueSize, teamSize), TeamCaller(a, b, actParams));
+  TeamCaller caller(a, b, actParams);
+  // A SYCL CPU device counts as a GPU execution space but supports a smaller
+  // team, so ask the policy for the limit.
+  teamSize = Kokkos::min(
+      teamSize, Policy(leagueSize, teamSize).team_size_max(caller, Kokkos::ParallelForTag()));
+  Kokkos::parallel_for(Policy(leagueSize, teamSize), caller);
   Kokkos::fence();
 
   // copy results back to host
