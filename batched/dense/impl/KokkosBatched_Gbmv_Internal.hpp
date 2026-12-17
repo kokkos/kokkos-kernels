@@ -100,8 +100,40 @@ KOKKOS_INLINE_FUNCTION int TeamGbmvInternal::invoke(const MemberType &member, Op
                                                     const int kl, const int ku, const AlphaType alpha,
                                                     const ValueType *KOKKOS_RESTRICT A, const int as0, const int as1,
                                                     const ValueType *KOKKOS_RESTRICT x, const int xs0,
-                                                    const BetaType beta, /**/ ValueType *KOKKOS_RESTRICT y,
-                                                    const int ys0) {
+                                                    const BetaType beta,
+                                                    /**/ ValueType *KOKKOS_RESTRICT y, const int ys0) {
+  // y has length m (NoTranspose) or n (Transpose/ConjTranspose)
+  // Each element of y is computed by one team thread
+  const int leny = std::same_as<ArgTrans, Trans::NoTranspose> ? m : n;
+  Kokkos::parallel_for(Kokkos::TeamThreadRange(member, leny), [&](const int idx) {
+    gbmv_update<ArgTrans>(op, idx, m, n, kl, ku, alpha, A, as0, as1, x, xs0, beta, y, ys0);
+  });
+
+  return 0;
+}
+
+///
+/// TeamVector Internal Impl
+/// ========================
+
+struct TeamVectorGbmvInternal {
+  template <typename ArgTrans, typename MemberType, typename Op, typename AlphaType, typename ValueType,
+            typename BetaType>
+  KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, Op op, const int m, const int n, const int kl,
+                                           const int ku, const AlphaType alpha, const ValueType *KOKKOS_RESTRICT A,
+                                           const int as0, const int as1, const ValueType *KOKKOS_RESTRICT x,
+                                           const int xs0, const BetaType beta, /**/ ValueType *KOKKOS_RESTRICT y,
+                                           const int ys0);
+};
+
+template <typename ArgTrans, typename MemberType, typename Op, typename AlphaType, typename ValueType,
+          typename BetaType>
+KOKKOS_INLINE_FUNCTION int TeamVectorGbmvInternal::invoke(const MemberType &member, Op op, const int m, const int n,
+                                                          const int kl, const int ku, const AlphaType alpha,
+                                                          const ValueType *KOKKOS_RESTRICT A, const int as0,
+                                                          const int as1, const ValueType *KOKKOS_RESTRICT x,
+                                                          const int xs0, const BetaType beta,
+                                                          /**/ ValueType *KOKKOS_RESTRICT y, const int ys0) {
   // y has length m (NoTranspose) or n (Transpose/ConjTranspose)
   // Each element of y is computed by one team thread (TeamThreadRange).
   // The summation over the band is distributed over the vector lanes (ThreadVectorRange).
@@ -145,38 +177,6 @@ KOKKOS_INLINE_FUNCTION int TeamGbmvInternal::invoke(const MemberType &member, Op
       if (beta != BetaType(0)) ytmp += beta * y[idx * ys0];  // beta == 0: y is not read
       y[idx * ys0] = ytmp;
     });
-  });
-
-  return 0;
-}
-
-///
-/// TeamVector Internal Impl
-/// ========================
-
-struct TeamVectorGbmvInternal {
-  template <typename ArgTrans, typename MemberType, typename Op, typename AlphaType, typename ValueType,
-            typename BetaType>
-  KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, Op op, const int m, const int n, const int kl,
-                                           const int ku, const AlphaType alpha, const ValueType *KOKKOS_RESTRICT A,
-                                           const int as0, const int as1, const ValueType *KOKKOS_RESTRICT x,
-                                           const int xs0, const BetaType beta, /**/ ValueType *KOKKOS_RESTRICT y,
-                                           const int ys0);
-};
-
-template <typename ArgTrans, typename MemberType, typename Op, typename AlphaType, typename ValueType,
-          typename BetaType>
-KOKKOS_INLINE_FUNCTION int TeamVectorGbmvInternal::invoke(const MemberType &member, Op op, const int m, const int n,
-                                                          const int kl, const int ku, const AlphaType alpha,
-                                                          const ValueType *KOKKOS_RESTRICT A, const int as0,
-                                                          const int as1, const ValueType *KOKKOS_RESTRICT x,
-                                                          const int xs0, const BetaType beta,
-                                                          /**/ ValueType *KOKKOS_RESTRICT y, const int ys0) {
-  // y has length m (NoTranspose) or n (Transpose/ConjTranspose)
-  // Each element of y is computed by one vector lane of one team thread
-  const int leny = std::same_as<ArgTrans, Trans::NoTranspose> ? m : n;
-  Kokkos::parallel_for(Kokkos::TeamVectorRange(member, leny), [&](const int idx) {
-    gbmv_update<ArgTrans>(op, idx, m, n, kl, ku, alpha, A, as0, as1, x, xs0, beta, y, ys0);
   });
 
   return 0;

@@ -89,8 +89,7 @@ struct TeamGbmv {
   /// The number of columns n is A.extent(1). The number of rows m is y.extent(0) (NoTranspose) or x.extent(0)
   /// (Transpose, ConjTranspose).
   ///
-  /// The elements of y are distributed over the team threads (TeamThreadRange) and the summation over the band
-  /// for each element is distributed over the vector lanes (ThreadVectorRange).
+  /// The elements of y are distributed over the team threads (TeamThreadRange).
   ///
   template <typename AlphaType, typename AViewType, typename XViewType, typename BetaType, typename YViewType>
   KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, const AlphaType alpha, const AViewType &A,
@@ -136,7 +135,8 @@ struct TeamVectorGbmv {
   /// The number of columns n is A.extent(1). The number of rows m is y.extent(0) (NoTranspose) or x.extent(0)
   /// (Transpose, ConjTranspose).
   ///
-  /// The elements of y are distributed over the team threads and vector lanes (TeamVectorRange).
+  /// The elements of y are distributed over the team threads (TeamThreadRange) and the summation over the band
+  /// for each element is distributed over the vector lanes (ThreadVectorRange).
   ///
   template <typename AlphaType, typename AViewType, typename XViewType, typename BetaType, typename YViewType>
   KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, const AlphaType alpha, const AViewType &A,

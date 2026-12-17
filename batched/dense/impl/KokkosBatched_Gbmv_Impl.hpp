@@ -15,7 +15,7 @@ namespace Impl {
 /// \brief Returns the number of rows m of the band matrix A.
 /// m is the length of y for NoTranspose and the length of x for Transpose/ConjTranspose.
 template <typename ArgTrans, typename XViewType, typename YViewType>
-KOKKOS_INLINE_FUNCTION int gbmvNumRows(const XViewType &x, const YViewType &y) {
+KOKKOS_INLINE_FUNCTION int gbmv_num_rows(const XViewType &x, const YViewType &y) {
   if constexpr (std::same_as<ArgTrans, Trans::NoTranspose>) {
     return y.extent_int(0);
   } else {
@@ -24,10 +24,10 @@ KOKKOS_INLINE_FUNCTION int gbmvNumRows(const XViewType &x, const YViewType &y) {
 }
 
 template <typename ArgTrans, typename AViewType, typename XViewType, typename YViewType>
-KOKKOS_INLINE_FUNCTION static int checkGbmvInput([[maybe_unused]] const AViewType &A,
-                                                 [[maybe_unused]] const XViewType &x,
-                                                 [[maybe_unused]] const YViewType &y, [[maybe_unused]] const int kl,
-                                                 [[maybe_unused]] const int ku) {
+KOKKOS_INLINE_FUNCTION static int check_gbmv_input([[maybe_unused]] const AViewType &A,
+                                                   [[maybe_unused]] const XViewType &x,
+                                                   [[maybe_unused]] const YViewType &y, [[maybe_unused]] const int kl,
+                                                   [[maybe_unused]] const int ku) {
   static_assert(Kokkos::is_view_v<AViewType>, "KokkosBatched::gbmv: AViewType is not a Kokkos::View.");
   static_assert(Kokkos::is_view_v<XViewType>, "KokkosBatched::gbmv: XViewType is not a Kokkos::View.");
   static_assert(Kokkos::is_view_v<YViewType>, "KokkosBatched::gbmv: YViewType is not a Kokkos::View.");
@@ -88,10 +88,10 @@ template <typename AlphaType, typename AViewType, typename XViewType, typename B
 KOKKOS_INLINE_FUNCTION int SerialGbmv<ArgTrans>::invoke(const AlphaType alpha, const AViewType &A, const XViewType &x,
                                                         const BetaType beta, const YViewType &y, const int kl,
                                                         const int ku) {
-  auto info = Impl::checkGbmvInput<ArgTrans>(A, x, y, kl, ku);
+  auto info = Impl::check_gbmv_input<ArgTrans>(A, x, y, kl, ku);
   if (info) return info;
 
-  const int m = Impl::gbmvNumRows<ArgTrans>(x, y), n = A.extent_int(1);
+  const int m = Impl::gbmv_num_rows<ArgTrans>(x, y), n = A.extent_int(1);
 
   // Quick return if possible
   if ((m == 0) || (n == 0) || (alpha == AlphaType(0) && beta == BetaType(1))) return 0;
@@ -112,10 +112,10 @@ KOKKOS_INLINE_FUNCTION int TeamGbmv<MemberType, ArgTrans>::invoke(const MemberTy
                                                                   const AViewType &A, const XViewType &x,
                                                                   const BetaType beta, const YViewType &y, const int kl,
                                                                   const int ku) {
-  auto info = Impl::checkGbmvInput<ArgTrans>(A, x, y, kl, ku);
+  auto info = Impl::check_gbmv_input<ArgTrans>(A, x, y, kl, ku);
   if (info) return info;
 
-  const int m = Impl::gbmvNumRows<ArgTrans>(x, y), n = A.extent_int(1);
+  const int m = Impl::gbmv_num_rows<ArgTrans>(x, y), n = A.extent_int(1);
 
   // Quick return if possible
   if ((m == 0) || (n == 0) || (alpha == AlphaType(0) && beta == BetaType(1))) return 0;
@@ -136,10 +136,10 @@ KOKKOS_INLINE_FUNCTION int TeamVectorGbmv<MemberType, ArgTrans>::invoke(const Me
                                                                         const AViewType &A, const XViewType &x,
                                                                         const BetaType beta, const YViewType &y,
                                                                         const int kl, const int ku) {
-  auto info = Impl::checkGbmvInput<ArgTrans>(A, x, y, kl, ku);
+  auto info = Impl::check_gbmv_input<ArgTrans>(A, x, y, kl, ku);
   if (info) return info;
 
-  const int m = Impl::gbmvNumRows<ArgTrans>(x, y), n = A.extent_int(1);
+  const int m = Impl::gbmv_num_rows<ArgTrans>(x, y), n = A.extent_int(1);
 
   // Quick return if possible
   if ((m == 0) || (n == 0) || (alpha == AlphaType(0) && beta == BetaType(1))) return 0;

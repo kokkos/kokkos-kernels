@@ -77,9 +77,9 @@ struct Functor_BatchedGbmv {
     const int league_size = m_A.extent_int(0);
     using policy_type     = Kokkos::TeamPolicy<execution_space>;
     // Use vector length > 1 (if supported) to test the nested parallelism (ThreadVectorRange) in Team mode
-    const int vector_length = std::same_as<ArgMode, KokkosBatched::Mode::Serial>
-                                  ? 1
-                                  : Kokkos::min(8, static_cast<int>(policy_type::vector_length_max()));
+    const int vector_length = std::same_as<ArgMode, KokkosBatched::Mode::TeamVector>
+                                  ? Kokkos::min(8, static_cast<int>(policy_type::vector_length_max()))
+                                  : 1;
     policy_type policy(league_size, Kokkos::AUTO, vector_length);
     Kokkos::parallel_reduce(name.c_str(), policy, *this, info_sum);
     Kokkos::Profiling::popRegion();
