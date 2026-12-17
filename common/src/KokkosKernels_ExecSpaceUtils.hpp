@@ -183,20 +183,23 @@ inline void kk_get_free_total_memory<Kokkos::HIPManagedSpace>(size_t& free_mem, 
 #endif
 
 // Note: we are querying memory associated with the default SYCL queue.
-#if defined(KOKKOS_ENABLE_SYCL) && defined(KOKKOS_ARCH_INTEL_GPU)
+#if defined(KOKKOS_ENABLE_SYCL)
 template <>
 inline void kk_get_free_total_memory<Kokkos::SYCLDeviceUSMSpace>(size_t& free_mem, size_t& total_mem, int n_streams) {
   sycl::queue queue;
   sycl::device device = queue.get_device();
 
-  if (!device.has(sycl::aspect::ext_intel_free_memory)) {
-    throw std::runtime_error(
-        "Error: the current SYCL backend does not support the required Intel extensions for measuring free device "
-        "memory.");
-  }
-
-  free_mem  = device.get_info<sycl::ext::intel::info::device::free_memory>();
   total_mem = device.get_info<sycl::info::device::global_mem_size>();
+
+  // FIXME_SYCL ext_intel_free_memory is an Intel extension and a device can
+  // omit it. An Intel CPU device does. Report the total memory as free in that
+  // case. A caller uses the free memory to size a chunk, so this overestimates
+  // what is available and can make the chunk too large.
+  if (device.has(sycl::aspect::ext_intel_free_memory))
+    free_mem = device.get_info<sycl::ext::intel::info::device::free_memory>();
+  else
+    free_mem = total_mem;
+
   free_mem /= n_streams;
   total_mem /= n_streams;
 }
