@@ -356,8 +356,9 @@ void impl_test_gemm_issue_3442(const char* TA, int M, int K, int ld, Scalar alph
   auto B_base_h = Kokkos::create_mirror_view(B_base);
   auto C_base_h = Kokkos::create_mirror_view(C_base);
 
-  // Small integer values, so the result is exact (up to rounding of alpha/beta
-  // products) for any floating-point Scalar.
+  // Fill base views of all three matrices. For B_base and C_base, fill
+  // the padding entries with a sentinel value so we can check later that
+  // GEMM didn't modify them.
   for (int i = 0; i < A.extent_int(0); i++)
     for (int j = 0; j < A.extent_int(1); j++) A_h(i, j) = Scalar((i * 7 + j * 3) % 11 - 5);
   const Scalar sentinel = Scalar(-12345);
