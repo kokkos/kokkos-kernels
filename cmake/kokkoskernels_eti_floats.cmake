@@ -1,3 +1,5 @@
+include(${CMAKE_CURRENT_LIST_DIR}/CheckKokkosCXXSymbolExists.cmake)
+
 kokkoskernels_add_option("INST_DOUBLE" ${KOKKOSKERNELS_ADD_DEFAULT_ETI} BOOL
   "Whether to pre instantiate kernels for the scalar type double.  This option is KokkosKernels_INST_DOUBLE=ON by default.  Disabling this may increase build times. Default: ON")
 
@@ -16,22 +18,13 @@ kokkoskernels_add_option("INST_HALF" OFF BOOL
 kokkoskernels_add_option("INST_BHALF" OFF BOOL
   "Whether to pre instantiate kernels for the scalar type Kokkos::Experimental::bhalf_t.  Disabling this may increase build times. Default: OFF")
 
-# half_t is a distinct 16-bit type iff Kokkos defines KOKKOS_HAS_NATIVE_HALF_TYPE
-function(kokkoskernels_check_native_half RESULT_VAR)
-  include(CheckCXXSymbolExists)
-  get_property(_launcher GLOBAL PROPERTY RULE_LAUNCH_COMPILE)
-  if(_launcher)
-    separate_arguments(CMAKE_CXX_COMPILER_LAUNCHER UNIX_COMMAND "${_launcher}")
-    list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES CMAKE_CXX_COMPILER_LAUNCHER)
+# If user requests scalar=half_t, check whether half is a natively supported type (not typedef to float)
+if(KOKKOSKERNELS_INST_HALF)
+  check_kokkos_cxx_symbol_exists(KOKKOS_HAS_NATIVE_HALF_TYPE "Kokkos_Macros.hpp" HAVE_NATIVE_HALF_TYPE)
+  if(NOT HAVE_NATIVE_HALF_TYPE)
+    message(WARNING "Kokkos::Experimental::half_t is an alias for float in this Kokkos build; disabling KokkosKernels_INST_HALF")
+    set(KOKKOSKERNELS_INST_HALF OFF)
   endif()
-  set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
-  set(CMAKE_REQUIRED_LIBRARIES Kokkos::kokkos)
-  check_cxx_symbol_exists(KOKKOS_HAS_NATIVE_HALF_TYPE "Kokkos_Macros.hpp" ${RESULT_VAR})
-endfunction()
-kokkoskernels_check_native_half(KOKKOS_CORE_HAS_HALF)
-if(KOKKOSKERNELS_INST_HALF AND NOT KOKKOS_CORE_HAS_HALF)
-  message(WARNING "Kokkos::Experimental::half_t is an alias for float in this Kokkos build; disabling KokkosKernels_INST_HALF")
-  set(KOKKOSKERNELS_INST_HALF OFF)
 endif()
 
 if(KOKKOSKERNELS_INST_HALF)
