@@ -18,8 +18,8 @@ namespace KokkosBlas {
 namespace Impl {
 // Generic Host side BLAS (could be MKL or whatever)
 #ifdef KOKKOSKERNELS_ENABLE_TPL_BLAS
-// double
-#define KOKKOSBLAS1_NRM2_TPL_SPEC_AVAIL_BLAS(SCALAR)                                                               \
+
+#define KOKKOSBLAS1_NRM2_TPL_SPEC_AVAIL_BLAS(SCALAR)			\
   template <typename ExecSpace>                                                                                    \
     requires(std::is_same_v<typename ExecSpace::memory_space, Kokkos::HostSpace>)                                  \
   struct nrm2_tpl_spec_avail<                                                                                      \

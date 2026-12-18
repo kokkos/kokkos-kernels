@@ -43,12 +43,10 @@ void rotm(execution_space const& space, VectorView const& X, VectorView const& Y
   static_assert(!KokkosKernels::ArithTraits<typename ParamView::value_type>::is_complex,
                 "rotm: ParamView template parameter cannot use complex value_type");
 
-  using VectorView_Internal = Kokkos::View<typename VectorView::non_const_value_type*,
-                                           typename KokkosKernels::Impl::GetUnifiedLayout<VectorView>::array_layout,
+  using VectorView_Internal = Kokkos::View<typename VectorView::non_const_value_type*, Kokkos::LayoutLeft,
                                            execution_space, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
 
-  using ParamView_Internal = Kokkos::View<typename ParamView::const_value_type[5],
-                                          typename KokkosKernels::Impl::GetUnifiedLayout<ParamView>::array_layout,
+  using ParamView_Internal = Kokkos::View<typename ParamView::const_value_type[5], Kokkos::LayoutLeft,
                                           execution_space, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
 
   VectorView_Internal X_internal    = KokkosKernels::Impl::unificationCast<VectorView_Internal>(X);

@@ -25,115 +25,48 @@ inline void nrm2_print_specialization() {
 namespace KokkosBlas {
 namespace Impl {
 
-template <typename ExecSpace, bool ETI_SPEC_AVAIL>
-  requires(std::is_same_v<typename ExecSpace::memory_space, Kokkos::HostSpace>)
-struct Nrm2<ExecSpace,
-            Kokkos::View<double, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,
-            Kokkos::View<const double*, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1,
-            true, ETI_SPEC_AVAIL> {
-  typedef Kokkos::View<double, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> > RV;
-  typedef Kokkos::View<const double*, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> > XV;
-  typedef typename XV::size_type size_type;
+template <class RView, class XView>
+void blas_nrm2_wrapper(RView& R, const XView& X, const bool& take_sqrt) {
+  using Scalar = typename XView::non_const_value_type;
+  using KAT = KokkosKernels::ArithTraits<Scalar>;
+  using mag_type = typename KAT::mag_type;
 
-  static void nrm2(const ExecSpace& space, RV& R, const XV& X, const bool& take_sqrt) {
-    Kokkos::Profiling::pushRegion("KokkosBlas::nrm2[TPL_BLAS,double]");
-    const size_type numElems = X.extent(0);
-    if (numElems < static_cast<size_type>(INT_MAX)) {
-      nrm2_print_specialization<RV, XV>();
-      int N       = numElems;
-      int int_one = 1;
-      R()         = HostBlas<double>::nrm2(N, X.data(), int_one);
-      if (!take_sqrt) R() = R() * R();
-    } else {
-      Nrm2<ExecSpace, RV, XV, 1, false, ETI_SPEC_AVAIL>::nrm2(space, R, X, take_sqrt);
-    }
-    Kokkos::Profiling::popRegion();
+  Kokkos::Profiling::pushRegion("KokkosBlas::nrm2[TPL_BLAS," + KAT::name() + "]");
+  nrm2_print_specialization<RView, XView>();
+  if constexpr (KAT::is_complex) {
+    R() = HostBlas<std::complex<mag_type>>::nrm2(X.extent_int(0), reinterpret_cast<const std::complex<mag_type>*>(X.data()), 1);
+  } else {
+    R() = HostBlas<Scalar>::nrm2(X.extent_int(0), X.data(), 1);
   }
-};
+  if (!take_sqrt) R() = R() * R();
+  Kokkos::Profiling::popRegion();
+}
 
-template <typename ExecSpace, bool ETI_SPEC_AVAIL>
-  requires(std::is_same_v<typename ExecSpace::memory_space, Kokkos::HostSpace>)
-struct Nrm2<ExecSpace,
-            Kokkos::View<float, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,
-            Kokkos::View<const float*, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1,
-            true, ETI_SPEC_AVAIL> {
-  typedef Kokkos::View<float, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> > RV;
-  typedef Kokkos::View<const float*, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> > XV;
-  typedef typename XV::size_type size_type;
+#define KOKKOSBLAS1_NRM2_TPL_SPEC_DECL_BLAS(SCALAR) \
+  template <typename ExecSpace, bool ETI_SPEC_AVAIL> \
+    requires(std::is_same_v<typename ExecSpace::memory_space, Kokkos::HostSpace>) \
+  struct Nrm2<ExecSpace, \
+              Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+              Kokkos::View<const SCALAR*, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+              1, true, ETI_SPEC_AVAIL> { \
+    using RV = Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>; \
+    using XV = Kokkos::View<const SCALAR*, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>; \
+    using size_type = typename XV::size_type; \
+\
+    static void nrm2(const ExecSpace& space, RV& R, const XV& X, const bool& take_sqrt) { \
+      const size_type numElems = X.extent(0); \
+      if (numElems < static_cast<size_type>(INT_MAX)) { \
+	blas_nrm2_wrapper(R, X, take_sqrt);		\
+      } else { \
+        Nrm2<ExecSpace, RV, XV, 1, false, ETI_SPEC_AVAIL>::nrm2(space, R, X, take_sqrt); \
+      } \
+    } \
+  };
 
-  static void nrm2(const ExecSpace& space, RV& R, const XV& X, const bool& take_sqrt) {
-    Kokkos::Profiling::pushRegion("KokkosBlas::nrm2[TPL_BLAS,float]");
-    const size_type numElems = X.extent(0);
-    if (numElems < static_cast<size_type>(INT_MAX)) {
-      nrm2_print_specialization<RV, XV>();
-      int N       = numElems;
-      int int_one = 1;
-      R()         = HostBlas<float>::nrm2(N, X.data(), int_one);
-      if (!take_sqrt) R() = R() * R();
-    } else {
-      Nrm2<ExecSpace, RV, XV, 1, false, ETI_SPEC_AVAIL>::nrm2(space, R, X, take_sqrt);
-    }
-    Kokkos::Profiling::popRegion();
-  }
-};
-
-template <typename ExecSpace, bool ETI_SPEC_AVAIL>
-  requires(std::is_same_v<typename ExecSpace::memory_space, Kokkos::HostSpace>)
-struct Nrm2<ExecSpace,
-            Kokkos::View<double, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,
-            Kokkos::View<const Kokkos::complex<double>*, Kokkos::LayoutLeft, ExecSpace,
-                         Kokkos::MemoryTraits<Kokkos::Unmanaged> >,
-            1, true, ETI_SPEC_AVAIL> {
-  typedef Kokkos::View<double, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> > RV;
-  typedef Kokkos::View<const Kokkos::complex<double>*, Kokkos::LayoutLeft, ExecSpace,
-                       Kokkos::MemoryTraits<Kokkos::Unmanaged> >
-      XV;
-  typedef typename XV::size_type size_type;
-
-  static void nrm2(const ExecSpace& space, RV& R, const XV& X, const bool& take_sqrt) {
-    Kokkos::Profiling::pushRegion("KokkosBlas::nrm2[TPL_BLAS,complex<double>]");
-    const size_type numElems = X.extent(0);
-    if (numElems < static_cast<size_type>(INT_MAX)) {
-      nrm2_print_specialization<RV, XV>();
-      int N       = numElems;
-      int int_one = 1;
-      R() = HostBlas<std::complex<double> >::nrm2(N, reinterpret_cast<const std::complex<double>*>(X.data()), int_one);
-      if (!take_sqrt) R() = R() * R();
-    } else {
-      Nrm2<ExecSpace, RV, XV, 1, false, ETI_SPEC_AVAIL>::nrm2(space, R, X, take_sqrt);
-    }
-    Kokkos::Profiling::popRegion();
-  }
-};
-
-template <typename ExecSpace, bool ETI_SPEC_AVAIL>
-  requires(std::is_same_v<typename ExecSpace::memory_space, Kokkos::HostSpace>)
-struct Nrm2<ExecSpace,
-            Kokkos::View<float, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,
-            Kokkos::View<const Kokkos::complex<float>*, Kokkos::LayoutLeft, ExecSpace,
-                         Kokkos::MemoryTraits<Kokkos::Unmanaged> >,
-            1, true, ETI_SPEC_AVAIL> {
-  typedef Kokkos::View<float, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> > RV;
-  typedef Kokkos::View<const Kokkos::complex<float>*, Kokkos::LayoutLeft, ExecSpace,
-                       Kokkos::MemoryTraits<Kokkos::Unmanaged> >
-      XV;
-  typedef typename XV::size_type size_type;
-
-  static void nrm2(const ExecSpace& space, RV& R, const XV& X, const bool& take_sqrt) {
-    Kokkos::Profiling::pushRegion("KokkosBlas::nrm2[TPL_BLAS,complex<float>]");
-    const size_type numElems = X.extent(0);
-    if (numElems < static_cast<size_type>(INT_MAX)) {
-      nrm2_print_specialization<RV, XV>();
-      int N       = numElems;
-      int int_one = 1;
-      R() = HostBlas<std::complex<float> >::nrm2(N, reinterpret_cast<const std::complex<float>*>(X.data()), int_one);
-      if (!take_sqrt) R() = R() * R();
-    } else {
-      Nrm2<ExecSpace, RV, XV, 1, false, ETI_SPEC_AVAIL>::nrm2(space, R, X, take_sqrt);
-    }
-    Kokkos::Profiling::popRegion();
-  }
-};
+KOKKOSBLAS1_NRM2_TPL_SPEC_DECL_BLAS(float)
+KOKKOSBLAS1_NRM2_TPL_SPEC_DECL_BLAS(double)
+KOKKOSBLAS1_NRM2_TPL_SPEC_DECL_BLAS(Kokkos::complex<float>)
+KOKKOSBLAS1_NRM2_TPL_SPEC_DECL_BLAS(Kokkos::complex<double>)
 
 }  // namespace Impl
 }  // namespace KokkosBlas
