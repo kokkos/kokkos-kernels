@@ -245,7 +245,12 @@ auto run_load_balance_into_team(const std::vector<TaskSize> &taskSizes) {
   }
 
   // run
-  Kokkos::parallel_for(Policy(leagueSize, teamSize), TeamLoadBalanceIntoFunctor(tasks, ranks, scratch, ts));
+  TeamLoadBalanceIntoFunctor functor(tasks, ranks, scratch, ts);
+  // A SYCL CPU device counts as a GPU execution space but supports a smaller
+  // team, so ask the policy for the limit.
+  teamSize = Kokkos::min(
+      teamSize, Policy(leagueSize, teamSize).team_size_max(functor, Kokkos::ParallelForTag()));
+  Kokkos::parallel_for(Policy(leagueSize, teamSize), functor);
 
   // return output to host
   LBR<TaskSize, TaskIndex> lbr;

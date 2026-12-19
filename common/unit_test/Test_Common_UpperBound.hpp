@@ -104,10 +104,14 @@ void test_upper_bound_team(const std::vector<T> &_haystack, const T _needle) {
 
   // test upper_bound search
   const int leagueSize = 1;
-  const int teamSize   = KokkosKernels::Impl::is_gpu_exec_space_v<execution_space> ? 64 : 1;
+  int teamSize         = KokkosKernels::Impl::is_gpu_exec_space_v<execution_space> ? 64 : 1;
   int errCount;
-  Kokkos::parallel_reduce(Policy(leagueSize, teamSize),
-                          TeamUpperBoundFunctor<Member, view_t>(expected, haystack, _needle), errCount);
+  TeamUpperBoundFunctor<Member, view_t> functor(expected, haystack, _needle);
+  // A SYCL CPU device counts as a GPU execution space here but supports a
+  // smaller team than a GPU does, so ask the policy for the limit.
+  teamSize = Kokkos::min(teamSize, Policy(leagueSize, teamSize)
+                                       .team_size_max(functor, Kokkos::ParallelReduceTag()));
+  Kokkos::parallel_reduce(Policy(leagueSize, teamSize), functor, errCount);
 
   EXPECT_EQ(0, errCount);
 }
