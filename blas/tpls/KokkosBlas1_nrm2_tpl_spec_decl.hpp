@@ -34,9 +34,9 @@ void blas_nrm2_wrapper(RView& R, const XView& X, const bool& take_sqrt) {
   Kokkos::Profiling::pushRegion("KokkosBlas::nrm2[TPL_BLAS," + KAT::name() + "]");
   nrm2_print_specialization<RView, XView>();
   if constexpr (KAT::is_complex) {
-    R() = HostBlas<std::complex<mag_type>>::nrm2(X.extent_int(0), reinterpret_cast<const std::complex<mag_type>*>(X.data()), 1);
+    R() = HostBlas<std::complex<mag_type>>::nrm2(X.extent_int(0), reinterpret_cast<const std::complex<mag_type>*>(X.data()), X.stride(0));
   } else {
-    R() = HostBlas<Scalar>::nrm2(X.extent_int(0), X.data(), 1);
+    R() = HostBlas<Scalar>::nrm2(X.extent_int(0), X.data(), X.stride(0));
   }
   if (!take_sqrt) R() = R() * R();
   Kokkos::Profiling::popRegion();
@@ -47,19 +47,14 @@ void blas_nrm2_wrapper(RView& R, const XView& X, const bool& take_sqrt) {
     requires(std::is_same_v<typename ExecSpace::memory_space, Kokkos::HostSpace>) \
   struct Nrm2<ExecSpace, \
               Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
-              Kokkos::View<const SCALAR*, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+              Kokkos::View<const SCALAR*, Kokkos::LayoutStride, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
               1, true, ETI_SPEC_AVAIL> { \
     using RV = Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>; \
-    using XV = Kokkos::View<const SCALAR*, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>; \
+    using XV = Kokkos::View<const SCALAR*, Kokkos::LayoutStride, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>; \
     using size_type = typename XV::size_type; \
 \
-    static void nrm2(const ExecSpace& space, RV& R, const XV& X, const bool& take_sqrt) { \
-      const size_type numElems = X.extent(0); \
-      if (numElems < static_cast<size_type>(INT_MAX)) { \
+    static void nrm2(const ExecSpace& /*space*/, RV& R, const XV& X, const bool& take_sqrt) { \
 	blas_nrm2_wrapper(R, X, take_sqrt);		\
-      } else { \
-        Nrm2<ExecSpace, RV, XV, 1, false, ETI_SPEC_AVAIL>::nrm2(space, R, X, take_sqrt); \
-      } \
     } \
   };
 
@@ -85,12 +80,12 @@ namespace Impl {
       Kokkos::Cuda,                                                                                                    \
       Kokkos::View<KokkosKernels::ArithTraits<KOKKOS_TYPE>::mag_type, Kokkos::LayoutLeft, Kokkos::HostSpace,           \
                    Kokkos::MemoryTraits<Kokkos::Unmanaged> >,                                                          \
-      Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutLeft, Kokkos::Cuda, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1, \
+      Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutStride, Kokkos::Cuda, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1, \
       true, ETI_SPEC_AVAIL> {                                                                                          \
     using RT = KokkosKernels::ArithTraits<KOKKOS_TYPE>::mag_type;                                                      \
     using RV = Kokkos::View<RT, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;      \
     using XV =                                                                                                         \
-        Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutLeft, Kokkos::Cuda, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;  \
+        Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutStride, Kokkos::Cuda, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;  \
     using size_type = typename XV::size_type;                                                                          \
                                                                                                                        \
     static void nrm2(const Kokkos::Cuda& space, RV& R, const XV& X, const bool& take_sqrt) {                           \
@@ -134,12 +129,12 @@ namespace Impl {
       Kokkos::HIP,                                                                                                    \
       Kokkos::View<KokkosKernels::ArithTraits<KOKKOS_TYPE>::mag_type, Kokkos::LayoutLeft, Kokkos::HostSpace,          \
                    Kokkos::MemoryTraits<Kokkos::Unmanaged> >,                                                         \
-      Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1, \
+      Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutStride, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1, \
       true, ETI_SPEC_AVAIL> {                                                                                         \
     using RT = KokkosKernels::ArithTraits<KOKKOS_TYPE>::mag_type;                                                     \
     using RV = Kokkos::View<RT, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;     \
     using XV =                                                                                                        \
-        Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutLeft, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;  \
+        Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutStride, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;  \
     using size_type = typename XV::size_type;                                                                         \
                                                                                                                       \
     static void nrm2(const Kokkos::HIP& space, RV& R, const XV& X, const bool& take_sqrt) {                           \
@@ -186,12 +181,12 @@ namespace Impl {
       Kokkos::SYCL,                                                                                                    \
       Kokkos::View<KokkosKernels::ArithTraits<KOKKOS_TYPE>::mag_type, Kokkos::LayoutLeft, Kokkos::HostSpace,           \
                    Kokkos::MemoryTraits<Kokkos::Unmanaged> >,                                                          \
-      Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutLeft, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1, \
+      Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutStride, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1, \
       true, ETI_SPEC_AVAIL> {                                                                                          \
     using RT = KokkosKernels::ArithTraits<KOKKOS_TYPE>::mag_type;                                                      \
     using RV = Kokkos::View<RT, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;      \
     using XV =                                                                                                         \
-        Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutLeft, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;  \
+        Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutStride, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;  \
     using size_type = typename XV::size_type;                                                                          \
                                                                                                                        \
     static void nrm2(const Kokkos::SYCL& space, RV& R, const XV& X, const bool& take_sqrt) {                           \
