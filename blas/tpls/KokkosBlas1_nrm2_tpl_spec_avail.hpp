@@ -41,9 +41,9 @@ KOKKOSBLAS1_NRM2_TPL_SPEC_AVAIL_BLAS(Kokkos::complex<float>)
   template <>                                                                                                       \
   struct nrm2_tpl_spec_avail<                                                                                       \
       EXEC_SPACE,                                                                                                   \
-      Kokkos::View<typename KokkosKernels::ArithTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, Kokkos::HostSpace,  \
-                   Kokkos::MemoryTraits<Kokkos::Unmanaged> >,                                                       \
-      Kokkos::View<const SCALAR*, Kokkos::LayoutStride, EXEC_SPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1> { \
+      Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type, Kokkos::LayoutLeft,  \
+		   Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                     \
+      Kokkos::View<SCALAR const*, Kokkos::LayoutStride, EXEC_SPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, 1> {  \
     enum : bool { value = true };                                                                                   \
   };
 
