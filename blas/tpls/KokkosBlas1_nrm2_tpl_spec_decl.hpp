@@ -88,9 +88,9 @@ void cublas_nrm2_wrapper(const Kokkos::Cuda& space, const RView& R, const XView&
   } else if constexpr (std::is_same_v<Scalar, double>) {
     KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasDnrm2(s.handle, X.extent_int(0), X.data(), 1, &R()));
   } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<float>>) {
-    KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasCnrm2(s.handle, X.extent_int(0), reinterpret_cast<cuComplex*>(X.data()), 1, &R()));
+    KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasCnrm2(s.handle, X.extent_int(0), reinterpret_cast<const cuComplex*>(X.data()), 1, &R()));
   } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<double>>) {
-    KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasZnrm2(s.handle, X.extent_int(0), reinterpret_cast<cuDoubleComplex*>(X.data()), 1, &R()));
+    KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasZnrm2(s.handle, X.extent_int(0), reinterpret_cast<const cuDoubleComplex*>(X.data()), 1, &R()));
   }
   KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetStream(s.handle, NULL));
 
