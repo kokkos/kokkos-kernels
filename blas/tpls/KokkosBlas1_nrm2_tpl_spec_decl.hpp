@@ -20,7 +20,8 @@ inline void nrm2_print_specialization() {
 
 // Generic Host side BLAS (could be MKL or whatever)
 #ifdef KOKKOSKERNELS_ENABLE_TPL_BLAS
-#include "KokkosBlas_Host_tpl.hpp"
+#include <Kokkos_Profiling_ScopedRegion.hpp>
+#include <KokkosBlas_Host_tpl.hpp>
 
 namespace KokkosBlas {
 namespace Impl {
@@ -31,7 +32,7 @@ void blas_nrm2_wrapper(RView& R, const XView& X, const bool& take_sqrt) {
   using KAT = KokkosKernels::ArithTraits<Scalar>;
   using mag_type = typename KAT::mag_type;
 
-  Kokkos::Profiling::pushRegion("KokkosBlas::nrm2[TPL_BLAS," + KAT::name() + "]");
+  Kokkos::Profiling::ScopedRegion region("KokkosBlas::nrm2[TPL_BLAS," + KAT::name() + "]");
   nrm2_print_specialization<RView, XView>();
   if constexpr (KAT::is_complex) {
     R() = HostBlas<std::complex<mag_type>>::nrm2(X.extent_int(0), reinterpret_cast<const std::complex<mag_type>*>(X.data()), X.stride(0));
@@ -39,7 +40,6 @@ void blas_nrm2_wrapper(RView& R, const XView& X, const bool& take_sqrt) {
     R() = HostBlas<Scalar>::nrm2(X.extent_int(0), X.data(), X.stride(0));
   }
   if (!take_sqrt) R() = R() * R();
-  Kokkos::Profiling::popRegion();
 }
 
 #define KOKKOSBLAS1_NRM2_TPL_SPEC_DECL_BLAS(SCALAR) \
@@ -69,6 +69,7 @@ KOKKOSBLAS1_NRM2_TPL_SPEC_DECL_BLAS(Kokkos::complex<double>)
 #endif
 
 #ifdef KOKKOSKERNELS_ENABLE_TPL_CUBLAS
+#include <Kokkos_Profiling_ScopedRegion.hpp>
 #include <KokkosBlas_tpl_spec.hpp>
 
 namespace KokkosBlas {
@@ -124,6 +125,7 @@ KOKKOSBLAS1_NRM2_TPL_SPEC_DECL_CUBLAS(Kokkos::complex<double>)
 #endif
 
 #ifdef KOKKOSKERNELS_ENABLE_TPL_ROCBLAS
+#include <Kokkos_Profiling_ScopedRegion.hpp>
 #include <KokkosBlas_tpl_spec.hpp>
 
 namespace KokkosBlas {
@@ -132,7 +134,7 @@ namespace Impl {
 template <class RView, class XView>
 void rocblas_nrm2_wrapper(const Kokkos::HIP& space, RView& R, const XView& X, const bool& take_sqrt) {
   using Scalar = typename XView::non_const_value_type;
-  Kokkos::Profiling::pushRegion("KokkosBlas::nrm2[TPL_ROCBLAS," + KokkosKernels::ArithTraits<Scalar>::name() + "]");
+  Kokkos::Profiling::ScopedRegion region("KokkosBlas::nrm2[TPL_ROCBLAS," + KokkosKernels::ArithTraits<Scalar>::name() + "]");
   nrm2_print_specialization<RView, XView>();
   KokkosBlas::Impl::RocBlasSingleton& s = KokkosBlas::Impl::RocBlasSingleton::singleton();
   KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, space.hip_stream()));
@@ -147,7 +149,6 @@ void rocblas_nrm2_wrapper(const Kokkos::HIP& space, RView& R, const XView& X, co
   }
   KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, NULL));
   if (!take_sqrt) R() = R() * R();
-  Kokkos::Profiling::popRegion();
 }
 
 #define KOKKOSBLAS1_NRM2_TPL_SPEC_DECL_ROCBLAS(SCALAR)                                                                   \
@@ -179,6 +180,7 @@ KOKKOSBLAS1_NRM2_TPL_SPEC_DECL_ROCBLAS(Kokkos::complex<double>)
 #if defined(KOKKOSKERNELS_ENABLE_TPL_MKL) && defined(KOKKOS_ENABLE_SYCL)
 #include <mkl.h>
 #include <oneapi/mkl/blas.hpp>
+#include <Kokkos_Profiling_ScopedRegion.hpp>
 #include <KokkosBlas_tpl_spec.hpp>
 
 namespace KokkosBlas {
@@ -189,7 +191,7 @@ void onemkl_nrm2_wrapper(const Kokkos::SYCL& space, RView& R, const XView& X, co
   using Scalar = typename XView::non_const_value_type;
   using KAT    = KokkosKernels::ArithTraits<Scalar>;
 
-  Kokkos::Profiling::pushRegion("KokkosBlas::nrm2[TPL_ONEMKL," + KAT::name() + "]");
+  Kokkos::Profiling::ScopedRegion region("KokkosBlas::nrm2[TPL_ONEMKL," + KAT::name() + "]");
   nrm2_print_specialization<RView, XView>();
   Kokkos::View<typename RV::value_type, Kokkos::SYCL> device_result("device_result");
   if constexpr (KAT::is_complex) {
@@ -201,7 +203,6 @@ void onemkl_nrm2_wrapper(const Kokkos::SYCL& space, RView& R, const XView& X, co
   }
   Kokkos::deep_copy(R, device_result);
   if (!take_sqrt) R() = R() * R();
-  Kokkos::Profiling::popRegion();
 }
 
 #define KOKKOSBLAS1_NRM2_TPL_SPEC_DECL_ONEMKL(SCALAR)                                         \
