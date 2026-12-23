@@ -86,23 +86,17 @@ namespace Impl {
     using RV = Kokkos::View<RT, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;      \
     using XV =                                                                                                         \
         Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutStride, Kokkos::Cuda, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;  \
-    using size_type = typename XV::size_type;                                                                          \
                                                                                                                        \
     static void nrm2(const Kokkos::Cuda& space, RV& R, const XV& X, const bool& take_sqrt) {                           \
       Kokkos::Profiling::pushRegion("KokkosBlas::nrm2[TPL_CUBLAS," + KokkosKernels::ArithTraits<KOKKOS_TYPE>::name() + \
                                     "]");                                                                              \
-      const size_type numElems = X.extent(0);                                                                          \
-      if (numElems <= static_cast<size_type>(std::numeric_limits<int>::max())) {                                       \
-        nrm2_print_specialization<RV, XV>();                                                                           \
-        const int N                            = static_cast<int>(numElems);                                           \
-        KokkosBlas::Impl::CudaBlasSingleton& s = KokkosBlas::Impl::CudaBlasSingleton::singleton(space.cuda_device());  \
-        KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetStream(s.handle, space.cuda_stream()));                              \
-        KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(TPL_NRM2(s.handle, N, reinterpret_cast<const TPL_TYPE*>(X.data()), 1, &R())); \
-        KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetStream(s.handle, NULL));                                             \
-        if (!take_sqrt) R() = R() * R();                                                                               \
-      } else {                                                                                                         \
-        Nrm2<Kokkos::Cuda, RV, XV, 1, false, ETI_SPEC_AVAIL>::nrm2(space, R, X, take_sqrt);                            \
-      }                                                                                                                \
+      nrm2_print_specialization<RV, XV>();                                                                           \
+      const int N                            = static_cast<int>(numElems);                                           \
+      KokkosBlas::Impl::CudaBlasSingleton& s = KokkosBlas::Impl::CudaBlasSingleton::singleton(space.cuda_device());  \
+      KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetStream(s.handle, space.cuda_stream()));                              \
+      KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(TPL_NRM2(s.handle, N, reinterpret_cast<const TPL_TYPE*>(X.data()), 1, &R())); \
+      KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetStream(s.handle, NULL));                                             \
+      if (!take_sqrt) R() = R() * R();                                                                               \
       Kokkos::Profiling::popRegion();                                                                                  \
     }                                                                                                                  \
   };
@@ -135,24 +129,18 @@ namespace Impl {
     using RV = Kokkos::View<RT, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;     \
     using XV =                                                                                                        \
         Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutStride, Kokkos::HIP, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;  \
-    using size_type = typename XV::size_type;                                                                         \
                                                                                                                       \
     static void nrm2(const Kokkos::HIP& space, RV& R, const XV& X, const bool& take_sqrt) {                           \
       Kokkos::Profiling::pushRegion("KokkosBlas::nrm2[TPL_ROCBLAS," +                                                 \
                                     KokkosKernels::ArithTraits<KOKKOS_TYPE>::name() + "]");                           \
-      const size_type numElems = X.extent(0);                                                                         \
-      if (numElems <= static_cast<size_type>(std::numeric_limits<rocblas_int>::max())) {                              \
-        nrm2_print_specialization<RV, XV>();                                                                          \
-        const rocblas_int N                   = static_cast<rocblas_int>(numElems);                                   \
-        KokkosBlas::Impl::RocBlasSingleton& s = KokkosBlas::Impl::RocBlasSingleton::singleton();                      \
-        KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, space.hip_stream()));                          \
-        KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(                                                                            \
-            TPL_NRM2(s.handle, N, reinterpret_cast<const TPL_TYPE*>(X.data()), 1, &R()));                             \
-        KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, NULL));                                        \
-        if (!take_sqrt) R() = R() * R();                                                                              \
-      } else {                                                                                                        \
-        Nrm2<Kokkos::HIP, RV, XV, 1, false, ETI_SPEC_AVAIL>::nrm2(space, R, X, take_sqrt);                            \
-      }                                                                                                               \
+      nrm2_print_specialization<RV, XV>();                                                                          \
+      const rocblas_int N                   = static_cast<rocblas_int>(numElems);                                   \
+      KokkosBlas::Impl::RocBlasSingleton& s = KokkosBlas::Impl::RocBlasSingleton::singleton();                      \
+      KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, space.hip_stream()));                          \
+      KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(                                                                            \
+          TPL_NRM2(s.handle, N, reinterpret_cast<const TPL_TYPE*>(X.data()), 1, &R()));                             \
+      KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, NULL));                                        \
+      if (!take_sqrt) R() = R() * R();                                                                              \
       Kokkos::Profiling::popRegion();                                                                                 \
     }                                                                                                                 \
   };
@@ -187,22 +175,16 @@ namespace Impl {
     using RV = Kokkos::View<RT, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;      \
     using XV =                                                                                                         \
         Kokkos::View<const KOKKOS_TYPE*, Kokkos::LayoutStride, Kokkos::SYCL, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;  \
-    using size_type = typename XV::size_type;                                                                          \
                                                                                                                        \
     static void nrm2(const Kokkos::SYCL& space, RV& R, const XV& X, const bool& take_sqrt) {                           \
       Kokkos::Profiling::pushRegion("KokkosBlas::nrm2[TPL_ONEMKL," + KokkosKernels::ArithTraits<KOKKOS_TYPE>::name() + \
                                     "]");                                                                              \
-      const size_type numElems = X.extent(0);                                                                          \
-      if (numElems <= static_cast<size_type>(std::numeric_limits<std::int64_t>::max())) {                              \
-        nrm2_print_specialization<RV, XV>();                                                                           \
-        const std::int64_t N = static_cast<std::int64_t>(numElems);                                                    \
-        Kokkos::View<typename RV::value_type, Kokkos::SYCL> device_result("device_result");                            \
-        TPL_NRM2(space.sycl_queue(), N, reinterpret_cast<const TPL_TYPE*>(X.data()), 1, device_result.data());         \
-        Kokkos::deep_copy(R, device_result);                                                                           \
-        if (!take_sqrt) R() = R() * R();                                                                               \
-      } else {                                                                                                         \
-        Nrm2<Kokkos::SYCL, RV, XV, 1, false, ETI_SPEC_AVAIL>::nrm2(space, R, X, take_sqrt);                            \
-      }                                                                                                                \
+      nrm2_print_specialization<RV, XV>();                                                                           \
+      const std::int64_t N = static_cast<std::int64_t>(numElems);                                                    \
+      Kokkos::View<typename RV::value_type, Kokkos::SYCL> device_result("device_result");                            \
+      TPL_NRM2(space.sycl_queue(), N, reinterpret_cast<const TPL_TYPE*>(X.data()), 1, device_result.data());         \
+      Kokkos::deep_copy(R, device_result);                                                                           \
+      if (!take_sqrt) R() = R() * R();                                                                               \
       Kokkos::Profiling::popRegion();                                                                                  \
     }                                                                                                                  \
   };
