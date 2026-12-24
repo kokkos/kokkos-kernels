@@ -30,26 +30,17 @@ void abs(const execution_space& space, const RMV& R, const XMV& X) {
   static_assert(Kokkos::is_execution_space_v<execution_space>,
                 "KokkosBlas::abs: execution_space must be a valid Kokkos "
                 "execution space.");
-  static_assert(Kokkos::is_view<RMV>::value,
-                "KokkosBlas::abs: "
-                "R is not a Kokkos::View.");
+  static_assert(Kokkos::is_view_v<RMV>, "KokkosBlas::abs: R is not a Kokkos::View.");
   static_assert(Kokkos::SpaceAccessibility<execution_space, typename RMV::memory_space>::accessible,
                 "KokkosBlas::abs: RMV must be accessible from execution space");
-  static_assert(Kokkos::is_view<XMV>::value,
-                "KokkosBlas::abs: "
-                "X is not a Kokkos::View.");
+  static_assert(Kokkos::is_view_v<XMV>, "KokkosBlas::abs: X is not a Kokkos::View.");
   static_assert(Kokkos::SpaceAccessibility<execution_space, typename XMV::memory_space>::accessible,
                 "KokkosBlas::abs: XMV must be accessible from execution space");
-  static_assert(std::is_same<typename RMV::value_type, typename RMV::non_const_value_type>::value,
-                "KokkosBlas::abs: R is const.  "
-                "It must be nonconst, because it is an output argument "
+  static_assert(!std::is_const_v<typename RMV::value_type>,
+                "KokkosBlas::abs: R is const. It must be nonconst, because it is an output argument "
                 "(we have to be able to write to its entries).");
-  static_assert(int(RMV::rank) == int(XMV::rank),
-                "KokkosBlas::abs: "
-                "R and X must have the same rank.");
-  static_assert(RMV::rank == 1 || RMV::rank == 2,
-                "KokkosBlas::abs: "
-                "RMV and XMV must either have rank 1 or rank 2.");
+  static_assert(int(RMV::rank) == int(XMV::rank), "KokkosBlas::abs: R and X must have the same rank.");
+  static_assert(RMV::rank == 1 || RMV::rank == 2, "KokkosBlas::abs: RMV and XMV must either have rank 1 or rank 2.");
 
   // Check compatibility of dimensions at run time.
   if constexpr (RMV::rank == 1) {

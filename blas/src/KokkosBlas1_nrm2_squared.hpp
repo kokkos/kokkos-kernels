@@ -31,15 +31,14 @@ typename KokkosKernels::Details::InnerProductSpaceTraits<typename XView::non_con
                 "KokkosBlas::nrm2_squared: XView must be accessible from execution_space");
   static_assert(XView::rank == 1, "KokkosBlas::nrm2_squared: Both Vector inputs must have rank 1.");
 
-  using mag_type =
-      typename KokkosKernels::Details::InnerProductSpaceTraits<typename XView::non_const_value_type>::mag_type;
+  using mag_type = typename KokkosKernels::Details::InnerProductSpaceTraits<typename XView::non_const_value_type>::mag_type;
 
   using XView_Internal = Kokkos::View<typename XView::const_value_type*,
-                                      typename KokkosKernels::Impl::GetUnifiedLayout<XView>::array_layout,
-                                      execution_space, Kokkos::MemoryTraits<Kokkos::Unmanaged> >;
+				      std::conditional_t<std::is_same_v<typename XView::array_layout, Kokkos::LayoutStride>,
+							 typename XView::array_layout, Kokkos::LayoutLeft>,
+                                      execution_space, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
 
-  using RView_Internal = Kokkos::View<mag_type, KokkosKernels::default_layout, Kokkos::HostSpace,
-                                      Kokkos::MemoryTraits<Kokkos::Unmanaged> >;
+  using RView_Internal = Kokkos::View<mag_type, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
 
   mag_type result;
   RView_Internal R = RView_Internal(&result);
@@ -91,16 +90,13 @@ void nrm2_squared(const execution_space& space, const RView& R, const XView& X) 
   static_assert(Kokkos::SpaceAccessibility<execution_space, typename XView::memory_space>::accessible,
                 "KokkosBlas::nrm2_squared: XView must be accessible from execution_space");
   static_assert(!std::is_const_v<typename RView::value_type>,
-                "KokkosBlas::nrm2_squared: R is const.  "
-                "It must be nonconst, because it is an output argument "
+                "KokkosBlas::nrm2_squared: R  must be nonconst, because it is an output argument "
                 "(we have to be able to write to its entries).");
   static_assert(((RView::rank == 0) && (XView::rank == 1)) || ((RView::rank == 1) && (XView::rank == 2)),
                 "KokkosBlas::nrm2_squared: RView and XView must either have rank 0 and 1 or rank 1 and 2.");
-  using mag_type =
-      typename KokkosKernels::Details::InnerProductSpaceTraits<typename XView::non_const_value_type>::mag_type;
+  using mag_type = typename KokkosKernels::Details::InnerProductSpaceTraits<typename XView::non_const_value_type>::mag_type;
   static_assert(std::is_same<typename RView::value_type, mag_type>::value,
-                "KokkosBlas::nrm2: R must have the magnitude type of"
-                "the xvectors value_type it is an output argument "
+                "KokkosBlas::nrm2: R must have the magnitude type of the xvectors value_type it is an output argument "
                 "(we have to be able to write to its entries).");
 
   // Check compatibility of dimensions at run time.
@@ -114,18 +110,20 @@ void nrm2_squared(const execution_space& space, const RView& R, const XView& X) 
   }
 
   using UnifiedXLayout = typename KokkosKernels::Impl::GetUnifiedLayout<XView>::array_layout;
-  using UnifiedRViewLayout =
-      typename KokkosKernels::Impl::GetUnifiedLayoutPreferring<RView, UnifiedXLayout>::array_layout;
   using UnifiedRViewDevice =
       std::conditional_t<Kokkos::SpaceAccessibility<Kokkos::HostSpace, typename RView::memory_space>::assignable,
                          Kokkos::HostSpace, execution_space>;
 
-  // Create unmanaged versions of the input Views.  RView and XView may be
-  // rank 1 or rank 2.
-  using RView_Internal = Kokkos::View<typename RView::non_const_data_type, UnifiedRViewLayout, UnifiedRViewDevice,
-                                      Kokkos::MemoryTraits<Kokkos::Unmanaged> >;
+  // Unified types for the input/output Views.
+  // RView may be rank 0 or rank 1
+  // XView may be rank 1 or rank 2.
+  using RView_Internal = Kokkos::View<typename RView::non_const_data_type,
+				      std::conditional_t<std::is_same_v<typename RView::array_layout, Kokkos::LayoutStride>,
+							 Kokkos::LayoutStride, Kokkos::LayoutLeft>,
+				      UnifiedRViewDevice,
+				      Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
   using XView_Internal = Kokkos::View<typename XView::const_data_type, UnifiedXLayout, execution_space,
-                                      Kokkos::MemoryTraits<Kokkos::Unmanaged> >;
+                                      Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
 
   RView_Internal R_internal = KokkosKernels::Impl::unificationCast<RView_Internal>(R);
   XView_Internal X_internal = KokkosKernels::Impl::unificationCast<XView_Internal>(X);
