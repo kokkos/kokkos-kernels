@@ -63,7 +63,8 @@ struct TeamSypmv {
   /// \param[in] beta: beta is a scalar
   /// \param[in,out] y: y is a length n vector, a rank 1 view
   ///
-  /// Team thread parallelization is used inside of the function.
+  /// The elements of y are distributed over the team threads (TeamThreadRange) and the summation for each element
+  /// is distributed over the vector lanes (ThreadVectorRange).
   ///
   template <typename ScalarType, typename APViewType, typename XViewType, typename YViewType>
   KOKKOS_INLINE_FUNCTION static int invoke(const MemberType &member, const ScalarType alpha, const APViewType &ap,
