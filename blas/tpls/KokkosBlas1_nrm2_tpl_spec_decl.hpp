@@ -88,9 +88,9 @@ void cublas_nrm2_wrapper(const Kokkos::Cuda& space, const RView& R, const XView&
   } else if constexpr (std::is_same_v<Scalar, double>) {
     KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasDnrm2(s.handle, X.extent_int(0), X.data(), 1, &R()));
   } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<float>>) {
-    KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasCnrm2(s.handle, X.extent_int(0), reinterpret_cast<const cuComplex*>(X.data()), 1, &R()));
+    KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasScnrm2(s.handle, X.extent_int(0), reinterpret_cast<const cuComplex*>(X.data()), 1, &R()));
   } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<double>>) {
-    KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasZnrm2(s.handle, X.extent_int(0), reinterpret_cast<const cuDoubleComplex*>(X.data()), 1, &R()));
+    KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasDznrm2(s.handle, X.extent_int(0), reinterpret_cast<const cuDoubleComplex*>(X.data()), 1, &R()));
   }
   KOKKOSBLAS_IMPL_CUBLAS_SAFE_CALL(cublasSetStream(s.handle, NULL));
 
@@ -139,13 +139,13 @@ void rocblas_nrm2_wrapper(const Kokkos::HIP& space, RView& R, const XView& X, co
   KokkosBlas::Impl::RocBlasSingleton& s = KokkosBlas::Impl::RocBlasSingleton::singleton();
   KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, space.hip_stream()));
   if constexpr (std::is_same_v<Scalar, float>) {
-    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_snrm2(s.handle, N, X.data(), 1, &R()));
+    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_snrm2(s.handle, X.extent_int(0), X.data(), 1, &R()));
   } else if constexpr (std::is_same_v<Scalar, double>) {
-    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_dnrm2(s.handle, N, X.data(), 1, &R()));
+    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_dnrm2(s.handle, X.extent_int(0), X.data(), 1, &R()));
   } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<float>>) {
-    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_scnrm2(s.handle, N, reinterpret_cast<const rocblas_float_complex*>(X.data()), 1, &R()));
+    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_scnrm2(s.handle, X.extent_int(0), reinterpret_cast<const rocblas_float_complex*>(X.data()), 1, &R()));
   } else if constexpr (std::is_same_v<Scalar, Kokkos::complex<double>>) {
-    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_dznrm2(s.handle, N, reinterpret_cast<const rocblas_double_complex*>(X.data()), 1, &R()));
+    KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_dznrm2(s.handle, X.extent_int(0), reinterpret_cast<const rocblas_double_complex*>(X.data()), 1, &R()));
   }
   KOKKOSBLAS_IMPL_ROCBLAS_SAFE_CALL(rocblas_set_stream(s.handle, NULL));
   if (!take_sqrt) R() = R() * R();
