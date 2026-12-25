@@ -4,20 +4,21 @@
 --   3. BLAS1 f64 dot product (`blas_dot_f64_base`, `blas_dot_f64_opt`)
 --   4. BLAS1 f64 axpby (`blas_axpby_f64_base`, `blas_axpby_f64_opt`)
 --
--- Reuses `lane_f64` and `clane_f64` from `@rattle_dsp_proofs//dsp_core` with zero duplication.
+-- Reuses `lane_f64`, `clane_f64`, `u32_at`, `valid_csr`, `dot_seq_q`, and `dot_lane4_q`
+-- from `@rattle_dsp_proofs//dsp_core` with zero duplication.
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌
 pub from Rattle.dsp_core.specs use clane_f64, lane_f64
+pub from Rattle.dsp_core.specs.Csr use u32_at, valid_csr
+pub from Rattle.dsp_core.specs.Dot use dot_lane4_q, dot_seq_q
 from RattleIeee.Arithmetic use add, mul, mul_add
 from RattleIeee.Bits use of_bits
 from RattleIeee.Compare use eq
 from RattleIeee.Float use Float, binary64
 from native.Bool use leb
-from native.List use get_or, length
 from reals.Rational.Rat use ℚ, 𝟘, ◌*◌ as ◌*ℚ◌, ◌+◌ as ◌+ℚ◌
 from std.Bool use cond
 from std.List use List
-from std.Path use ◌≡◌
 
 -- IEEE-754 binary64 constants and primitive ops
 abbrev pub kk_f64_zero : Float
@@ -35,21 +36,9 @@ kk_mul64 a b = mul binary64 a b
 abbrev pub kk_fma64 : Float → Float → Float → Float
 kk_fma64 a b c = mul_add binary64 a b c
 
--- Safe u32 slice indexing (returns 0 out of bounds)
-abbrev pub u32_at : List ℕ → ℕ → ℕ
-u32_at xs i = get_or xs i 0
-
 -- ============================================================================
 -- 1. CSR SpMV specifications (`base` 4-way IEEE mul+add, `opt` 2x f64x4 FMA)
 -- ============================================================================
-
-abbrev pub valid_csr : List ℕ → List ℕ → ℕ → ℕ → ℕ → Type 0
-valid_csr row_map entries nnz ncols nrows =
-    (length row_map ≡ nrows + 1)
-    × (length entries ≡ nnz)
-    × ((r : ℕ) → r < nrows → u32_at row_map r ≤ u32_at row_map (r + 1))
-    × ((r : ℕ) → r < nrows → u32_at row_map (r + 1) ≤ nnz)
-    × ((p : ℕ) → p < nnz → u32_at entries p < ncols)
 
 -- 4-way split accumulator lane sum (matches KokkosSparse_spmv_impl.hpp tmp1..tmp4)
 abbrev pub spmv_lane4_nofma : List ℕ → List Float → List Float → ℕ → ℕ → ℕ → Float
@@ -230,15 +219,6 @@ dot_opt_f64 x y n =
     let hsum = add binary64 (add binary64 a0 a1) (add binary64 a2 a3) in
     dot_tail_fma x y hsum lim4 (n - lim4)
 
--- Exact rational dot product specs for ℚ algebraic equivalence proof
-abbrev pub dot_seq_q : (ℕ → ℚ) → (ℕ → ℚ) → ℕ → ℚ
-dot_seq_q _ _ zero = 𝟘
-dot_seq_q x y (suc k) = dot_seq_q x y k +ℚ x k *ℚ y k
-
-abbrev pub dot_lane4_q : (ℕ → ℚ) → (ℕ → ℚ) → ℕ → ℕ → ℚ
-dot_lane4_q _ _ _ zero = 𝟘
-dot_lane4_q x y lane (suc b) = dot_lane4_q x y lane b +ℚ x (b * 4 + lane) *ℚ y (b * 4 + lane)
-
 -- ============================================================================
 -- 4. BLAS1 f64 axpby specifications (`base` mul+add, `opt` FMA)
 -- ============================================================================
@@ -254,3 +234,12 @@ axpby_fma64 alpha beta x y =
     cond (eq beta kk_f64_zero)
         (mul binary64 alpha x)
         (mul_add binary64 alpha x (mul binary64 beta y))
+
+-- Exact ℚ algebraic specs for SpMV row sum and BLAS1 axpby
+abbrev pub spmv_row_q : (ℕ → ℕ) → (ℕ → ℚ) → (ℕ → ℚ) → ℕ → ℕ → ℚ
+spmv_row_q _ _ _ _ zero = 𝟘
+spmv_row_q entries vals x start (suc m) =
+    spmv_row_q entries vals x start m +ℚ vals (start + m) *ℚ x (entries (start + m))
+
+abbrev pub axpby_q : ℚ → ℚ → ℚ → ℚ → ℚ
+axpby_q alpha beta x y = alpha *ℚ x +ℚ beta *ℚ y

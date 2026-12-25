@@ -10,8 +10,7 @@
 
 use core::simd::StdFloat;
 use core::simd::prelude::*;
-use core::slice::{chunk_at_mut, copy_chunk_at};
-use dsp_core::{add64, mul64, sub64};
+use dsp_core::{add64, load_f64x4, mul64, store_f64x4, sub64};
 
 ghost { from RattleIeee.Float use canonicalize };
 
@@ -24,26 +23,6 @@ fn splat_f64x4(v: f64) -> f64x4
     ensures { (l : ℕ) → l < 4 → specs.lane_f64 result l ≡ v }
 {
     f64x4::splat(v)
-}
-
-#[inline(always)]
-fn load_f64x4(s: &[f64], off: usize) -> f64x4
-    requires { off + 4 ≤ length s.now }
-    ensures { (l : ℕ) → l < 4 → specs.lane_f64 result l ≡ specs.lane_f64 s.now (off + l) }
-{
-    f64x4::from_array(copy_chunk_at::<f64, 4>(s, off))
-}
-
-#[inline(always)]
-fn store_f64x4(s: &mut [f64], off: usize, v: f64x4)
-    requires { off + 4 ≤ length s.old }
-    ensures len { length s.new ≡ length s.old }
-    ensures written { (l : ℕ) → l < 4 → specs.lane_f64 s.new (off + l) ≡ specs.lane_f64 v l }
-    ensures outside {
-        (k : ℕ) → (k < off) ⊎ (off + 4 ≤ k) → specs.lane_f64 s.new k ≡ specs.lane_f64 s.old k
-    }
-{
-    *chunk_at_mut::<f64, 4>(s, off) = v.to_array();
 }
 
 #[inline(always)]

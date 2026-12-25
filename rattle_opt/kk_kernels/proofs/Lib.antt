@@ -5,25 +5,33 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌
 from Rattle.core.specs.Lemmas.Auto use auto, with_elements
 from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_other, at_set_same
 from Rattle.dsp_core.specs.Lemmas.Canon use canon
+pub from Rattle.dsp_core.specs.Lemmas.DotAlgebra use dot_4way_eq_seq_q
+from Rattle.dsp_core.specs.Lemmas.ErrorExamples use fir_mac_fma64_near
+from Rattle.dsp_core.specs.Lemmas.ErrorFloats use IsFinite, huge, real, tiny
+from Rattle.dsp_core.specs.Lemmas.ErrorLinear use atom, follows, linear, ◌&◌, ◌≤±◌
+from Rattle.dsp_core.specs.Lemmas.Estimate use
+    add as est_add, check as est_check, given as est_given, mul as est_mul
+from Rattle.dsp_core.specs.Lemmas.Near use Near, Near-self, ulp
 from Rattle.dsp_core.specs.Lemmas.SimdLanes64 use simd_fma64, simd_mul64, simd_op64
-from RattleFloats.Solve.Rat use alike, atom, ring
+from RattleFloats.Solve.Rat use alike, atom as rat_atom, ring
 use Rattle.kk_kernels.crate.needs
 from Rattle.kk_kernels.specs use
-    axpby_fma64, axpby_nofma64, clane_f64, dot_combine4_fma, dot_lane16_fma, dot_lane4_fma,
-    dot_lane4_q, dot_opt_f64, dot_seq_f64, dot_seq_q, dot_tail_fma, gemm_dot_fma, gemm_dot_nofma,
+    axpby_fma64, axpby_nofma64, axpby_q, clane_f64, dot_combine4_fma, dot_lane16_fma, dot_lane4_fma,
+    dot_opt_f64, dot_seq_f64, dot_seq_q, dot_tail_fma, gemm_dot_fma, gemm_dot_nofma,
     gemm_elem_fma, gemm_elem_nofma, gemm_scale_fma64, kk_add64, kk_f64_zero, kk_fma64, kk_mul64,
     lane_f64, spmv_lane4_nofma, spmv_lane8_fma, spmv_opt_lane4, spmv_row_base_f64, spmv_row_opt_f64,
-    spmv_tail_fma, spmv_tail_nofma, u32_at
+    spmv_row_q, spmv_tail_fma, spmv_tail_nofma, u32_at
 from RattleIeee.Arithmetic use add, mul, mul_add
 from RattleIeee.Compare use eq as float_eq
 from RattleIeee.Float use Float, binary64, canonical_nan, canonicalize
 from native.Bool use leb, leb-eq-false_iff, leb-eq-true_iff
-from native.List use
-    drop, elements, get_elem?, get_or, get_or-append, get_or-append_right, get_or-drop,
-    get_or-take, length, length-append, length-set, length-take_of_le, replicate, set, take
+from native.List use elements, get_elem?, get_or, length, replicate, set
+from reals.Dedekind use ℝ
+from reals.Dedekind.Real use ℝ_field
+from reals.Field.CompleteField use In, whole, ◌*◌ as ◌*ℝ◌, ◌+◌ as ◌+ℝ◌, ◌≤◌ as ◌≤ℝ◌
 from reals.Rational.Rat use ℚ, 𝟘, ◌*◌ as ◌*ℚ◌, ◌+◌ as ◌+ℚ◌
 from std.Bool use false, true
-from std.List use List, [], ◌++◌, ◌∷◌
+from std.List use List, [], ◌∷◌
 from std.Logic use inl, inr, ◌⊎◌
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
@@ -59,100 +67,8 @@ kk_get_or_set_other xs i k v d neq =
     kk_get_or_eq_of_get_elem (set xs i v) xs k d (at_set_other xs i k v neq)
 
 -- ============================================================================
--- Exact rational (ℚ) theorem: 4-way striped dot product equals sequential dot
+-- Safe f64x4 splat/op helper proofs (`load_f64x4`/`store_f64x4` reused from `dsp_core`)
 -- ============================================================================
-
-dot_4way_assoc_q :
-    (s0 s1 s2 s3 p0 p1 p2 p3 : ℚ)
-    → ((s0 +ℚ p0) +ℚ (s1 +ℚ p1)) +ℚ ((s2 +ℚ p2) +ℚ (s3 +ℚ p3))
-      ≡ (((((s0 +ℚ s1) +ℚ (s2 +ℚ s3)) +ℚ p0) +ℚ p1) +ℚ p2) +ℚ p3
-dot_4way_assoc_q s0 s1 s2 s3 p0 p1 p2 p3 = ring (reify atom) unfold alike in tt
-
-pub dot_4way_eq_seq_q :
-    (x y : ℕ → ℚ) (b : ℕ)
-    → (dot_lane4_q x y 0 b +ℚ dot_lane4_q x y 1 b)
-      +ℚ (dot_lane4_q x y 2 b +ℚ dot_lane4_q x y 3 b)
-      ≡ dot_seq_q x y (b * 4)
-dot_4way_eq_seq_q x y zero = ring (reify atom) unfold alike in tt
-dot_4way_eq_seq_q x y (suc b) =
-    let ih = dot_4way_eq_seq_q x y b in
-    let p0 : b * 4 + 0 ≡ b * 4 = omega in
-    let h1 : b * 4 + 1 ≡ suc (b * 4) = omega in
-    let h2 : b * 4 + 2 ≡ suc (suc (b * 4)) = omega in
-    let h3 : b * 4 + 3 ≡ suc (suc (suc (b * 4))) = omega in
-    let h4 : suc b * 4 ≡ suc (suc (suc (suc (b * 4)))) = omega in
-    let step =
-        dot_4way_assoc_q
-          (dot_lane4_q x y 0 b) (dot_lane4_q x y 1 b)
-          (dot_lane4_q x y 2 b) (dot_lane4_q x y 3 b)
-          (x (b * 4 + 0) *ℚ y (b * 4 + 0))
-          (x (b * 4 + 1) *ℚ y (b * 4 + 1))
-          (x (b * 4 + 2) *ℚ y (b * 4 + 2))
-          (x (b * 4 + 3) *ℚ y (b * 4 + 3)) in
-    step
-    ∙ ap (λ acc. (((acc +ℚ x (b * 4 + 0) *ℚ y (b * 4 + 0)) +ℚ x (b * 4 + 1) *ℚ y (b * 4 + 1))
-                  +ℚ x (b * 4 + 2) *ℚ y (b * 4 + 2)) +ℚ x (b * 4 + 3) *ℚ y (b * 4 + 3)) ih
-    ∙ (λ j. (((dot_seq_q x y (b * 4) +ℚ x (p0 j) *ℚ y (p0 j))
-              +ℚ x (h1 j) *ℚ y (h1 j))
-             +ℚ x (h2 j) *ℚ y (h2 j))
-            +ℚ x (h3 j) *ℚ y (h3 j))
-    ∙ sym (ap (dot_seq_q x y) h4)
-
--- ============================================================================
--- Safe f64x4 load/store/splat/op helper proofs
--- ============================================================================
-
-kk_load_f64_lane :
-    (xs vec : List Float) (off l : ℕ)
-    → vec ≡ take 4 (drop off xs) → l < 4
-    → lane_f64 vec l ≡ lane_f64 xs (off + l)
-kk_load_f64_lane xs vec off l hvec hl =
-    ap (λ ys. get_or ys l canonical_nan) hvec
-    ∙ get_or-take 4 (drop off xs) l canonical_nan hl
-    ∙ get_or-drop off xs l canonical_nan
-
-kk_store_f64_written :
-    (s_old s_new v : List Float) (off l : ℕ)
-    → off + 4 ≤ length s_old → length v ≡ 4
-    → s_new ≡ take off s_old ++ v ++ drop (off + 4) s_old
-    → l < 4
-    → lane_f64 s_new (off + l) ≡ lane_f64 v l
-kk_store_f64_written s_old s_new v off l hbound hvlen hsnew hl =
-    let htk : length (take off s_old) ≡ off = length-take_of_le off s_old omega in
-    let hfront : length (take off s_old ++ v) ≡ off + 4 =
-        length-append (take off s_old) v ∙ omega only (htk, hvlen) in
-    let h0 = ap (λ ys. get_or ys (off + l) canonical_nan) hsnew in
-    let h1 = get_or-append (take off s_old ++ v) (drop (off + 4) s_old) canonical_nan (off + l) (omega only (hfront, hl)) in
-    let h2 = get_or-append_right (take off s_old) v canonical_nan (off + l) (omega only htk) in
-    let hsub : (off + l) - length (take off s_old) ≡ l = omega only htk in
-    let h3 = ap (λ k. get_or v k canonical_nan) hsub in
-    h0 ∙ h1 ∙ h2 ∙ h3
-
-kk_store_f64_outside :
-    (s_old s_new v : List Float) (off k : ℕ)
-    → off + 4 ≤ length s_old → length v ≡ 4
-    → s_new ≡ take off s_old ++ v ++ drop (off + 4) s_old
-    → (k < off) ⊎ (off + 4 ≤ k)
-    → lane_f64 s_new k ≡ lane_f64 s_old k
-kk_store_f64_outside s_old s_new v off k hbound hvlen hsnew hout =
-    let htk : length (take off s_old) ≡ off = length-take_of_le off s_old omega in
-    let hfront : length (take off s_old ++ v) ≡ off + 4 =
-        length-append (take off s_old) v ∙ omega only (htk, hvlen) in
-    let h0 = ap (λ ys. get_or ys k canonical_nan) hsnew in
-    elim hout [
-      | inl lt ↦
-          let h1 = get_or-append (take off s_old ++ v) (drop (off + 4) s_old) canonical_nan k (omega only (hfront, lt)) in
-          let h2 = get_or-append (take off s_old) v canonical_nan k (omega only (htk, lt)) in
-          let h3 = get_or-take off s_old k canonical_nan lt in
-          h0 ∙ h1 ∙ h2 ∙ h3
-      | inr ge ↦
-          let h1 = get_or-append_right (take off s_old ++ v) (drop (off + 4) s_old) canonical_nan k (omega only (hfront, ge)) in
-          let hsub : k - length (take off s_old ++ v) ≡ k - (off + 4) = omega only hfront in
-          let h2 = ap (λ idx. get_or (drop (off + 4) s_old) idx canonical_nan) hsub in
-          let h3 = get_or-drop (off + 4) s_old (k - (off + 4)) canonical_nan in
-          let h4 = ap (λ idx. get_or s_old idx canonical_nan) (omega only ge) in
-          h0 ∙ h1 ∙ h2 ∙ h3 ∙ h4
-    ]
 
 pub splat_f64x4-returns {𝓁} : needs.splat_f64x4-returns-goal {𝓁}
 unfolding replicate
@@ -168,29 +84,6 @@ splat_f64x4-returns known l lt =
             ]
         ]
     ]
-
-pub load_f64x4-returns {𝓁} : needs.load_f64x4-returns-goal {𝓁}
-load_f64x4-returns known l lt =
-    kk_load_f64_lane known.args.s.now known.from_array.result known.args.off l
-      (known.from_array.ensures.value ∙ known.copy_chunk_at.ensures.value) lt
-
-pub store_f64x4-returns-clause-written {𝓁} : needs.store_f64x4-returns-clause-written-goal {𝓁}
-store_f64x4-returns-clause-written known l lt =
-    let hchunk_len : length known.chunk_at_mut.result.new ≡ 4 =
-        ap length (known.end-value ∙ known.to_array-chunk_at_mut.ensures.value) ∙ known.ranges.v-length in
-    let hsnew : known.args.s.new ≡ take known.args.off known.args.s.old ++ known.args.v ++ drop (known.args.off + 4) known.args.s.old =
-        grind_qf (known.chunk_at_mut.ensures.after hchunk_len) in
-    kk_store_f64_written known.args.s.old known.args.s.new known.args.v known.args.off l
-      known.requires known.ranges.v-length hsnew lt
-
-pub store_f64x4-returns-clause-outside {𝓁} : needs.store_f64x4-returns-clause-outside-goal {𝓁}
-store_f64x4-returns-clause-outside known k hout =
-    let hchunk_len : length known.chunk_at_mut.result.new ≡ 4 =
-        ap length (known.end-value ∙ known.to_array-chunk_at_mut.ensures.value) ∙ known.ranges.v-length in
-    let hsnew : known.args.s.new ≡ take known.args.off known.args.s.old ++ known.args.v ++ drop (known.args.off + 4) known.args.s.old =
-        grind_qf (known.chunk_at_mut.ensures.after hchunk_len) in
-    kk_store_f64_outside known.args.s.old known.args.s.new known.args.v known.args.off k
-      known.requires known.ranges.v-length hsnew hout
 
 pub add_f64x4-returns {𝓁} : needs.add_f64x4-returns-goal {𝓁}
 add_f64x4-returns known l lt =
@@ -863,20 +756,21 @@ kk_axpby_z_step :
     → ((l : ℕ) → l < 4 → lane_f64 lx l ≡ lane_f64 x (i + l))
     → ((l : ℕ) → l < 4 → clane_f64 vm l ≡ kk_mul64 (lane_f64 va l) (lane_f64 lx l))
     → ((l : ℕ) → l < 4 → lane_f64 y_new (i + l) ≡ lane_f64 vm l)
-    → ((k : ℕ) → (k < i) ⊎ (i + 4 ≤ k) → lane_f64 y_new k ≡ lane_f64 y_cur k)
+    → ((k : ℕ) → k < i → lane_f64 y_new k ≡ lane_f64 y_cur k)
+    → ((k : ℕ) → i + 4 ≤ k → lane_f64 y_new k ≡ lane_f64 y_cur k)
     → (i_next ≤ n)
       × (length y_new ≡ n)
       × ((k : ℕ) → k < i_next → clane_f64 y_new k ≡ axpby_fma64 alpha beta (lane_f64 x k) (lane_f64 y0 k))
       × ((k : ℕ) → i_next ≤ k → k < n → lane_f64 y_new k ≡ lane_f64 y0 k)
 kk_axpby_z_step alpha beta x y0 y_cur y_new va lx vm i i_next n
-    h_le h_rem h_next h_ly h_ly' h_bz h_prev h_suf h_va h_lx h_vm h_wr h_out =
+    h_le h_rem h_next h_ly h_ly' h_bz h_prev h_suf h_va h_lx h_vm h_wr h_bef h_aft =
     ( omega
     , omega
     , λ k hlt.
         let sp : (k < i) ⊎ (i ≤ k) = omega in
         elim sp [
           | inl lt ↦
-              let ho = h_out k (inl lt) in
+              let ho = h_bef k lt in
               let hp = h_prev k lt in
               grind_qf only (ho, hp)
           | inr ge ↦
@@ -886,7 +780,7 @@ kk_axpby_z_step alpha beta x y0 y_cur y_new va lx vm i i_next n
               grind only (eq_k, h_bz, h_wr l l_lt, h_vm l l_lt, h_va l l_lt, h_lx l l_lt, canon)
         ]
     , λ k hge hkn.
-        h_out k (inr omega) ∙ h_suf k omega hkn
+        h_aft k omega ∙ h_suf k omega hkn
     )
 
 kk_axpby_g_step :
@@ -903,20 +797,21 @@ kk_axpby_g_step :
     → ((l : ℕ) → l < 4 → lane_f64 lx l ≡ lane_f64 x (i + l))
     → ((l : ℕ) → l < 4 → clane_f64 vres l ≡ kk_fma64 (lane_f64 va l) (lane_f64 lx l) (lane_f64 lby l))
     → ((l : ℕ) → l < 4 → lane_f64 y_new (i + l) ≡ lane_f64 vres l)
-    → ((k : ℕ) → (k < i) ⊎ (i + 4 ≤ k) → lane_f64 y_new k ≡ lane_f64 y_cur k)
+    → ((k : ℕ) → k < i → lane_f64 y_new k ≡ lane_f64 y_cur k)
+    → ((k : ℕ) → i + 4 ≤ k → lane_f64 y_new k ≡ lane_f64 y_cur k)
     → (i_next ≤ n)
       × (length y_new ≡ n)
       × ((k : ℕ) → k < i_next → clane_f64 y_new k ≡ axpby_fma64 alpha beta (lane_f64 x k) (lane_f64 y0 k))
       × ((k : ℕ) → i_next ≤ k → k < n → lane_f64 y_new k ≡ lane_f64 y0 k)
 kk_axpby_g_step alpha beta x y0 y_cur y_new va vb ly lby lx vres i i_next n
-    h_le h_rem h_next h_ly h_ly' h_bnz h_prev h_suf h_va h_vb h_ly_ld h_lby h_lx h_vres h_wr h_out =
+    h_le h_rem h_next h_ly h_ly' h_bnz h_prev h_suf h_va h_vb h_ly_ld h_lby h_lx h_vres h_wr h_bef h_aft =
     ( omega
     , omega
     , λ k hlt.
         let sp : (k < i) ⊎ (i ≤ k) = omega in
         elim sp [
           | inl lt ↦
-              let ho = h_out k (inl lt) in
+              let ho = h_bef k lt in
               let hp = h_prev k lt in
               grind_qf only (ho, hp)
           | inr ge ↦
@@ -927,7 +822,7 @@ kk_axpby_g_step alpha beta x y0 y_cur y_new va vb ly lby lx vres i i_next n
               grind only (eq_k, hsuf, h_bnz, h_wr l l_lt, h_vres l l_lt, h_va l l_lt, h_vb l l_lt, h_lx l l_lt, h_lby l l_lt, h_ly_ld l l_lt, canon)
         ]
     , λ k hge hkn.
-        h_out k (inr omega) ∙ h_suf k omega hkn
+        h_aft k omega ∙ h_suf k omega hkn
     )
 
 pub blas_axpby_f64_opt-axpby_opt_z2-preserved {𝓁} : needs.blas_axpby_f64_opt-axpby_opt_z2-preserved-goal {𝓁}
@@ -940,14 +835,16 @@ blas_axpby_f64_opt-axpby_opt_z2-preserved known =
         known.axpby_opt_z2.i (known.axpby_opt_z2.i + 4) known.len-n.result
         inv.0 omega omega inv.1 known.store_f64x4.ensures.len known.if-beta-eq0.is
         inv.2 inv.3 known.splat_f64x4-va.ensures.value known.load_f64x4.ensures.value
-        known.mul_f64x4.ensures.value known.store_f64x4.ensures.written known.store_f64x4.ensures.outside in
+        known.mul_f64x4.ensures.value known.store_f64x4.ensures.inside
+        known.store_f64x4.ensures.before known.store_f64x4.ensures.after in
     kk_axpby_z_step known.args.alpha known.args.beta known.args.x.now known.args.y.old
       known.borrow-store_f64x4.new known.borrow-store_f64x4-then-beta-eq0.new
       known.splat_f64x4-va.result known.load_f64x4-then-beta-eq0.result known.mul_f64x4-then-beta-eq0.result
       (known.axpby_opt_z2.i + 4) known.i.result known.len-n.result
       mid.0 omega omega mid.1 known.store_f64x4-then-beta-eq0.ensures.len known.if-beta-eq0.is
       mid.2 mid.3 known.splat_f64x4-va.ensures.value known.load_f64x4-then-beta-eq0.ensures.value
-      known.mul_f64x4-then-beta-eq0.ensures.value known.store_f64x4-then-beta-eq0.ensures.written known.store_f64x4-then-beta-eq0.ensures.outside
+      known.mul_f64x4-then-beta-eq0.ensures.value known.store_f64x4-then-beta-eq0.ensures.inside
+      known.store_f64x4-then-beta-eq0.ensures.before known.store_f64x4-then-beta-eq0.ensures.after
 
 pub blas_axpby_f64_opt-axpby_opt_z1-preserved {𝓁} : needs.blas_axpby_f64_opt-axpby_opt_z1-preserved-goal {𝓁}
 blas_axpby_f64_opt-axpby_opt_z1-preserved known =
@@ -958,7 +855,8 @@ blas_axpby_f64_opt-axpby_opt_z1-preserved known =
       known.axpby_opt_z1.i known.i.result known.len-n.result
       inv.0 omega known.i.is inv.1 known.store_f64x4-then-beta-eq0-2.ensures.len known.if-beta-eq0.is
       inv.2 inv.3 known.splat_f64x4-va.ensures.value known.load_f64x4-then-beta-eq0-2.ensures.value
-      known.mul_f64x4-then-beta-eq0-2.ensures.value known.store_f64x4-then-beta-eq0-2.ensures.written known.store_f64x4-then-beta-eq0-2.ensures.outside
+      known.mul_f64x4-then-beta-eq0-2.ensures.value known.store_f64x4-then-beta-eq0-2.ensures.inside
+      known.store_f64x4-then-beta-eq0-2.ensures.before known.store_f64x4-then-beta-eq0-2.ensures.after
 
 pub blas_axpby_f64_opt-axpby_opt_g2-preserved {𝓁} : needs.blas_axpby_f64_opt-axpby_opt_g2-preserved-goal {𝓁}
 blas_axpby_f64_opt-axpby_opt_g2-preserved known =
@@ -974,7 +872,8 @@ blas_axpby_f64_opt-axpby_opt_g2-preserved known =
         inv.2 inv.3 known.splat_f64x4-va.ensures.value known.splat_f64x4-vb.ensures.value
         known.load_f64x4-else-beta-eq0.ensures.value known.mul_f64x4-y0.ensures.value
         known.load_f64x4-else-beta-eq0-2.ensures.value known.fma_f64x4.ensures.value
-        known.store_f64x4-else-beta-eq0.ensures.written known.store_f64x4-else-beta-eq0.ensures.outside in
+        known.store_f64x4-else-beta-eq0.ensures.inside
+        known.store_f64x4-else-beta-eq0.ensures.before known.store_f64x4-else-beta-eq0.ensures.after in
     kk_axpby_g_step known.args.alpha known.args.beta known.args.x.now known.args.y.old
       known.borrow-store_f64x4-else-beta-eq0.new known.borrow-store_f64x4-else-beta-eq0-2.new
       known.splat_f64x4-va.result known.splat_f64x4-vb.result
@@ -985,7 +884,8 @@ blas_axpby_f64_opt-axpby_opt_g2-preserved known =
       mid.2 mid.3 known.splat_f64x4-va.ensures.value known.splat_f64x4-vb.ensures.value
       known.load_f64x4-else-beta-eq0-3.ensures.value known.mul_f64x4-y1.ensures.value
       known.load_f64x4-else-beta-eq0-4.ensures.value known.fma_f64x4-else-beta-eq0.ensures.value
-      known.store_f64x4-else-beta-eq0-2.ensures.written known.store_f64x4-else-beta-eq0-2.ensures.outside
+      known.store_f64x4-else-beta-eq0-2.ensures.inside
+      known.store_f64x4-else-beta-eq0-2.ensures.before known.store_f64x4-else-beta-eq0-2.ensures.after
 
 pub blas_axpby_f64_opt-axpby_opt_g1-preserved {𝓁} : needs.blas_axpby_f64_opt-axpby_opt_g1-preserved-goal {𝓁}
 blas_axpby_f64_opt-axpby_opt_g1-preserved known =
@@ -1000,4 +900,100 @@ blas_axpby_f64_opt-axpby_opt_g1-preserved known =
       inv.2 inv.3 known.splat_f64x4-va.ensures.value known.splat_f64x4-vb.ensures.value
       known.load_f64x4-else-beta-eq0-5.ensures.value known.mul_f64x4-y0-else-beta-eq0.ensures.value
       known.load_f64x4-else-beta-eq0-6.ensures.value known.fma_f64x4-else-beta-eq0-2.ensures.value
-      known.store_f64x4-else-beta-eq0-3.ensures.written known.store_f64x4-else-beta-eq0-3.ensures.outside
+      known.store_f64x4-else-beta-eq0-3.ensures.inside
+      known.store_f64x4-else-beta-eq0-3.ensures.before known.store_f64x4-else-beta-eq0-3.ensures.after
+
+-- ============================================================================
+-- Exact ℚ linearity & bilinearity theorems for SpMV, GEMM dot, and axpby
+-- ============================================================================
+
+pub spmv_row_scale_q :
+    (entries : ℕ → ℕ) (vals x : ℕ → ℚ) (c : ℚ) (start m : ℕ)
+    → spmv_row_q entries vals (λ j. c *ℚ x j) start m
+      ≡ c *ℚ spmv_row_q entries vals x start m
+spmv_row_scale_q _ _ _ _ _ zero = ring (reify rat_atom) unfold alike in tt
+spmv_row_scale_q entries vals x c start (suc m) =
+    let ih = spmv_row_scale_q entries vals x c start m in
+    ap (λ acc. acc +ℚ vals (start + m) *ℚ (c *ℚ x (entries (start + m)))) ih
+    ∙ ring (reify rat_atom) unfold alike in tt
+
+pub spmv_row_add_q :
+    (entries : ℕ → ℕ) (vals x1 x2 : ℕ → ℚ) (start m : ℕ)
+    → spmv_row_q entries vals (λ j. x1 j +ℚ x2 j) start m
+      ≡ spmv_row_q entries vals x1 start m +ℚ spmv_row_q entries vals x2 start m
+spmv_row_add_q _ _ _ _ _ zero = ring (reify rat_atom) unfold alike in tt
+spmv_row_add_q entries vals x1 x2 start (suc m) =
+    let ih = spmv_row_add_q entries vals x1 x2 start m in
+    ap (λ acc. acc +ℚ vals (start + m) *ℚ (x1 (entries (start + m)) +ℚ x2 (entries (start + m)))) ih
+    ∙ ring (reify rat_atom) unfold alike in tt
+
+pub dot_seq_scale_l_q :
+    (x y : ℕ → ℚ) (c : ℚ) (n : ℕ)
+    → dot_seq_q (λ k. c *ℚ x k) y n ≡ c *ℚ dot_seq_q x y n
+dot_seq_scale_l_q _ _ _ zero = ring (reify rat_atom) unfold alike in tt
+dot_seq_scale_l_q x y c (suc n) =
+    let ih = dot_seq_scale_l_q x y c n in
+    ap (λ acc. acc +ℚ (c *ℚ x n) *ℚ y n) ih ∙ ring (reify rat_atom) unfold alike in tt
+
+pub dot_seq_add_l_q :
+    (x1 x2 y : ℕ → ℚ) (n : ℕ)
+    → dot_seq_q (λ k. x1 k +ℚ x2 k) y n ≡ dot_seq_q x1 y n +ℚ dot_seq_q x2 y n
+dot_seq_add_l_q _ _ _ zero = ring (reify rat_atom) unfold alike in tt
+dot_seq_add_l_q x1 x2 y (suc n) =
+    let ih = dot_seq_add_l_q x1 x2 y n in
+    ap (λ acc. acc +ℚ (x1 n +ℚ x2 n) *ℚ y n) ih ∙ ring (reify rat_atom) unfold alike in tt
+
+pub dot_seq_comm_q :
+    (x y : ℕ → ℚ) (n : ℕ) → dot_seq_q x y n ≡ dot_seq_q y x n
+dot_seq_comm_q _ _ zero = refl
+dot_seq_comm_q x y (suc n) =
+    let ih = dot_seq_comm_q x y n in
+    ap (λ acc. acc +ℚ x n *ℚ y n) ih ∙ ring (reify rat_atom) unfold alike in tt
+
+pub axpby_beta_zero_q : (alpha x y : ℚ) → axpby_q alpha 𝟘 x y ≡ alpha *ℚ x
+axpby_beta_zero_q alpha x y = ring (reify rat_atom) unfold alike in tt
+
+pub axpby_comm_q : (alpha beta x y : ℚ) → axpby_q alpha beta x y ≡ axpby_q beta alpha y x
+axpby_comm_q alpha beta x y = ring (reify rat_atom) unfold alike in tt
+
+-- ============================================================================
+-- Regime C ℝ forward rounding error bounds (`Near`/`Estimate`, 0 axioms)
+-- ============================================================================
+
+mod _ where
+  unfolding follows
+
+  -- Unfused BLAS1 axpby element: `add binary64 (mul binary64 alpha x) (mul binary64 beta y)`.
+  -- Each product contributes `ulp binary64 * |term|` and the sum contributes
+  -- `ulp binary64 * (s_a * s_x + s_b * s_y)`, for a total forward error bound of
+  -- `2 * ulp binary64 * (s_a * s_x + s_b * s_y)`.
+  pub axpby_elem_near :
+      (alpha x beta y : Float) (s_a s_x s_b s_y : ℝ)
+      → IsFinite alpha → IsFinite x → IsFinite beta → IsFinite y
+      → (real alpha ≤± s_a) × (real x ≤± s_x) × (real beta ≤± s_b) × (real y ≤± s_y)
+      → (tiny ≤ℝ s_a *ℝ s_x) × (tiny ≤ℝ s_b *ℝ s_y) × (s_a *ℝ s_x +ℝ s_b *ℝ s_y ≤ℝ huge)
+      → Near (s_a *ℝ s_x +ℝ s_b *ℝ s_y)
+          (whole 2 *ℝ ulp binary64 *ℝ (s_a *ℝ s_x +ℝ s_b *ℝ s_y))
+          (add binary64 (mul binary64 alpha x) (mul binary64 beta y))
+          (real alpha *ℝ real x +ℝ real beta *ℝ real y)
+  axpby_elem_near alpha x beta y s_a s_x s_b s_y f_a f_x f_b f_y bounds range =
+      let est = est_add binary64
+          (est_mul binary64
+            (est_given (Near-self s_a alpha f_a bounds.0))
+            (est_given (Near-self s_x x f_x bounds.1)))
+          (est_mul binary64
+            (est_given (Near-self s_b beta f_b bounds.2))
+            (est_given (Near-self s_y y f_y bounds.3))) in
+      est_check est (linear (bounds.0 & bounds.1 & bounds.2 & bounds.3 & range) (reify atom))
+
+  -- Single fused FMA SpMV accumulation step: `mul_add binary64 a x acc`.
+  -- Reuses `fir_mac_fma64_near` directly from `@rattle_dsp_proofs//dsp_core`.
+  pub spmv_fma_step_near :
+      (acc a x : Float) (s_acc s_a s_x : ℝ)
+      → IsFinite acc → IsFinite a → IsFinite x
+      → (real acc ≤± s_acc) × (real a ≤± s_a) × (real x ≤± s_x)
+      → In tiny huge (s_acc +ℝ s_a *ℝ s_x)
+      → Near (s_acc +ℝ s_a *ℝ s_x) (ulp binary64 *ℝ (s_acc +ℝ s_a *ℝ s_x))
+          (mul_add binary64 a x acc) (real acc +ℝ real a *ℝ real x)
+  spmv_fma_step_near acc a x s_acc s_a s_x f_acc f_a f_x bounds range =
+      fir_mac_fma64_near acc a x s_acc s_a s_x f_acc f_a f_x bounds range
