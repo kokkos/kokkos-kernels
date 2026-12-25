@@ -1,0 +1,124 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! C ABI bridge for 0-axiom formally proved `kokkos-kernels` Rattle kernels (`//kk_kernels:kk_kernels`):
+//! 1. `kk_rattle_spmv_csr_f64_{base,opt}`
+//! 2. `kk_rattle_batched_gemm_8x8_f64_{base,opt}`
+//! 3. `kk_rattle_blas_dot_f64_{base,opt}`
+//! 4. `kk_rattle_blas_axpby_f64_{base,opt}`
+
+ghost { from Rattle.kk_kernels.specs use valid_csr };
+
+// ============================================================================
+// 1. CSR SpMV (f64)
+// ============================================================================
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kk_rattle_spmv_csr_f64_base(
+    row_map: &[u32],
+    entries: &[u32],
+    values: &[f64],
+    alpha: f64,
+    x: &[f64],
+    beta: f64,
+    y: &mut [f64],
+)
+    requires { valid_csr row_map.now entries.now (length values.now) (length x.now) (length y.old) }
+    ensures { length y.new ≡ length y.old }
+{
+    kk_kernels::spmv_csr_f64_base(row_map, entries, values, alpha, x, beta, y);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kk_rattle_spmv_csr_f64_opt(
+    row_map: &[u32],
+    entries: &[u32],
+    values: &[f64],
+    alpha: f64,
+    x: &[f64],
+    beta: f64,
+    y: &mut [f64],
+)
+    requires { valid_csr row_map.now entries.now (length values.now) (length x.now) (length y.old) }
+    ensures { length y.new ≡ length y.old }
+{
+    kk_kernels::spmv_csr_f64_opt(row_map, entries, values, alpha, x, beta, y);
+}
+
+// ============================================================================
+// 2. Batched 8x8 f64 GEMM
+// ============================================================================
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kk_rattle_batched_gemm_8x8_f64_base(
+    alpha: f64,
+    a: &[f64],
+    b: &[f64],
+    beta: f64,
+    c: &mut [f64],
+)
+    requires {
+        (length a.now ≡ length c.old)
+        × (length b.now ≡ length c.old)
+        × (length c.old % 64 ≡ 0)
+    }
+    ensures { length c.new ≡ length c.old }
+{
+    kk_kernels::batched_gemm_8x8_f64_base(alpha, a, b, beta, c);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kk_rattle_batched_gemm_8x8_f64_opt(
+    alpha: f64,
+    a: &[f64],
+    b: &[f64],
+    beta: f64,
+    c: &mut [f64],
+)
+    requires {
+        (length a.now ≡ length c.old)
+        × (length b.now ≡ length c.old)
+        × (length c.old % 64 ≡ 0)
+    }
+    ensures { length c.new ≡ length c.old }
+{
+    kk_kernels::batched_gemm_8x8_f64_opt(alpha, a, b, beta, c);
+}
+
+// ============================================================================
+// 3. BLAS1 f64 dot product
+// ============================================================================
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kk_rattle_blas_dot_f64_base(x: &[f64], y: &[f64]) -> f64
+    requires { length x.now ≡ length y.now }
+{
+    kk_kernels::blas_dot_f64_base(x, y)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kk_rattle_blas_dot_f64_opt(x: &[f64], y: &[f64]) -> f64
+    requires { length x.now ≡ length y.now }
+{
+    kk_kernels::blas_dot_f64_opt(x, y)
+}
+
+// ============================================================================
+// 4. BLAS1 f64 axpby
+// ============================================================================
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kk_rattle_blas_axpby_f64_base(alpha: f64, x: &[f64], beta: f64, y: &mut [f64])
+    requires { length x.now ≡ length y.old }
+    ensures { length y.new ≡ length y.old }
+{
+    kk_kernels::blas_axpby_f64_base(alpha, x, beta, y);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn kk_rattle_blas_axpby_f64_opt(alpha: f64, x: &[f64], beta: f64, y: &mut [f64])
+    requires { length x.now ≡ length y.old }
+    ensures { length y.new ≡ length y.old }
+{
+    kk_kernels::blas_axpby_f64_opt(alpha, x, beta, y);
+}
