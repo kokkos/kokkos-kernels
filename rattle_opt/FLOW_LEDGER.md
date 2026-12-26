@@ -5,7 +5,7 @@
 - **Date:** 2026-12-25
 - **Host CPU:** AMD Ryzen 9 7900X3D (12-core / 24-thread, AVX2 + FMA + AVX-512, 128 MiB L3)
 - **OS:** Linux x86-64
-- **Compilers:** GCC 16.2.1 (`g++ -O3 -std=c++20 -march=znver4 -fno-fast-math -ffp-contract=off`), Rattle + AnTT (`/home/offlineartisan/rattle/rattle`)
+- **Compilers:** GCC 16.2.1 (`g++ -O3 -std=c++20 -march=znver4 -fno-fast-math -ffp-contract=off`), Rattle + AnTT (`$RATTLE_DSP/rattle`)
 - **Upstream Commit:** `69e6aa36c2da633d9bd6e2b8ba4a1ffb0e449693` (`kokkos/kokkos-kernels` `develop`, v5.3.99)
 - **Branch:** `rattle-opt` (all Rattle artifacts strictly confined to `rattle_opt/`)
 - **License:** `Apache-2.0 WITH LLVM-exception` (permissive; 0 copyleft dependencies)

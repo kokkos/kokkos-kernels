@@ -6,14 +6,30 @@
 set -euo pipefail
 
 KRO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RATTLE_DSP="${RATTLE_DSP:-/home/offlineartisan/rattle}"
+RATTLE_DSP="${RATTLE_DSP:-$HOME/rattle}"
 CACHE="${RATTLE_BAZEL_DISK_CACHE:-$HOME/.cache/rattle-bazel-disk-cache}"
 ROUNDS="${ROUNDS:-25}"
 
 echo "=== [1/5] Bazel 0-axiom formal proof, test, and shared library build ==="
 cd "$KRO"
-bazel test --disk_cache="$CACHE" --nocache_test_results //kk_kernels:all
-bazel build --disk_cache="$CACHE" //:kk_bridge //:libkokkos_kernels_rattle.so
+mkdir -p "$KRO/build"
+if [ -f "$KRO/oracle/gen_oracle.cpp" ] && [ -f "$KRO/oracle/SHA256SUMS.txt" ]; then
+  MISSING_ORACLE=0
+  while read -r _ fname; do
+    if [ -n "$fname" ] && [ ! -f "$KRO/oracle/$fname" ]; then
+      MISSING_ORACLE=1
+      break
+    fi
+  done < "$KRO/oracle/SHA256SUMS.txt"
+  if [ "$MISSING_ORACLE" -eq 1 ]; then
+    echo "Generating missing oracle fixtures from oracle/gen_oracle.cpp..."
+    g++ -O3 -std=c++20 -march=znver4 -fno-fast-math -ffp-contract=off \
+        "$KRO/oracle/gen_oracle.cpp" -lm -o "$KRO/build/gen_oracle"
+    "$KRO/build/gen_oracle" "$KRO/oracle"
+  fi
+fi
+bazel test --override_module=rattle="$RATTLE_DSP/rattle" --override_module=rattle_dsp_proofs="$RATTLE_DSP/proofs" --disk_cache="$CACHE" --nocache_test_results //kk_kernels:all
+bazel build --override_module=rattle="$RATTLE_DSP/rattle" --override_module=rattle_dsp_proofs="$RATTLE_DSP/proofs" --disk_cache="$CACHE" //:kk_bridge //:libkokkos_kernels_rattle.so
 mkdir -p "$KRO/build"
 cp -f "$KRO/bazel-bin/libkokkos_kernels_rattle.so" "$KRO/build/libkokkos_kernels_rattle.so"
 
