@@ -512,42 +512,45 @@ void spgemm_numeric_onemkl(KernelHandle *handle, typename KernelHandle::nnz_lno_
   handle->set_computed_entries();
 }
 
-#define SPGEMM_NUMERIC_DECL_ONEMKL(SCALAR, ORDINAL, MEMSPACE)                                                          \
+#define SPGEMM_NUMERIC_DECL_ONEMKL(SCALAR, ORDINAL)                                                                    \
   template <bool ETI_SPEC_AVAIL>                                                                                       \
-  struct SPGEMM_NUMERIC<KokkosKernels::Experimental::KokkosKernelsHandle<const ORDINAL, const ORDINAL, const SCALAR,   \
-                                                                         Kokkos::SYCL, MEMSPACE, MEMSPACE>,            \
-                        Kokkos::View<const ORDINAL *, KokkosKernels::default_layout,                                   \
-                                     Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
-                        Kokkos::View<const ORDINAL *, KokkosKernels::default_layout,                                   \
-                                     Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
-                        Kokkos::View<const SCALAR *, KokkosKernels::default_layout,                                    \
-                                     Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
-                        Kokkos::View<const ORDINAL *, KokkosKernels::default_layout,                                   \
-                                     Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
-                        Kokkos::View<const ORDINAL *, KokkosKernels::default_layout,                                   \
-                                     Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
-                        Kokkos::View<const SCALAR *, KokkosKernels::default_layout,                                    \
-                                     Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
-                        Kokkos::View<const ORDINAL *, KokkosKernels::default_layout,                                   \
-                                     Kokkos::Device<Kokkos::SYCL, MEMSPACE>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
-                        Kokkos::View<ORDINAL *, KokkosKernels::default_layout, Kokkos::Device<Kokkos::SYCL, MEMSPACE>, \
-                                     Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                         \
-                        Kokkos::View<SCALAR *, KokkosKernels::default_layout, Kokkos::Device<Kokkos::SYCL, MEMSPACE>,  \
-                                     Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                         \
-                        true, ETI_SPEC_AVAIL> {                                                                        \
-    using KernelHandle = KokkosKernels::Experimental::KokkosKernelsHandle<const ORDINAL, const ORDINAL, const SCALAR,  \
-                                                                          Kokkos::SYCL, MEMSPACE, MEMSPACE>;           \
-    using c_int_view_t =                                                                                               \
-        Kokkos::View<const ORDINAL *, KokkosKernels::default_layout, Kokkos::Device<Kokkos::SYCL, MEMSPACE>,           \
-                     Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                                         \
-    using int_view_t = Kokkos::View<ORDINAL *, KokkosKernels::default_layout, Kokkos::Device<Kokkos::SYCL, MEMSPACE>,  \
-                                    Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                          \
-    using c_scalar_view_t =                                                                                            \
-        Kokkos::View<const SCALAR *, KokkosKernels::default_layout, Kokkos::Device<Kokkos::SYCL, MEMSPACE>,            \
-                     Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                                         \
-    using scalar_view_t =                                                                                              \
-        Kokkos::View<SCALAR *, KokkosKernels::default_layout, Kokkos::Device<Kokkos::SYCL, MEMSPACE>,                  \
-                     Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                                         \
+  struct SPGEMM_NUMERIC<                                                                                               \
+      KokkosKernels::Experimental::KokkosKernelsHandle<const ORDINAL, const ORDINAL, const SCALAR, Kokkos::SYCL,       \
+                                                       Kokkos::SYCLDeviceUSMSpace, Kokkos::SYCLDeviceUSMSpace>,        \
+      Kokkos::View<const ORDINAL *, KokkosKernels::default_layout,                                                     \
+                   Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<const ORDINAL *, KokkosKernels::default_layout,                                                     \
+                   Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<const SCALAR *, KokkosKernels::default_layout,                                                      \
+                   Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<const ORDINAL *, KokkosKernels::default_layout,                                                     \
+                   Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<const ORDINAL *, KokkosKernels::default_layout,                                                     \
+                   Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<const SCALAR *, KokkosKernels::default_layout,                                                      \
+                   Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<const ORDINAL *, KokkosKernels::default_layout,                                                     \
+                   Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, \
+      Kokkos::View<ORDINAL *, KokkosKernels::default_layout, Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>, \
+                   Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                           \
+      Kokkos::View<SCALAR *, KokkosKernels::default_layout, Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,  \
+                   Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                                           \
+      true, ETI_SPEC_AVAIL> {                                                                                          \
+    using KernelHandle =                                                                                               \
+        KokkosKernels::Experimental::KokkosKernelsHandle<const ORDINAL, const ORDINAL, const SCALAR, Kokkos::SYCL,     \
+                                                         Kokkos::SYCLDeviceUSMSpace, Kokkos::SYCLDeviceUSMSpace>;      \
+    using c_int_view_t    = Kokkos::View<const ORDINAL *, KokkosKernels::default_layout,                               \
+                                      Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,                     \
+                                      Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                     \
+    using int_view_t      = Kokkos::View<ORDINAL *, KokkosKernels::default_layout,                                     \
+                                    Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,                     \
+                                    Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                     \
+    using c_scalar_view_t = Kokkos::View<const SCALAR *, KokkosKernels::default_layout,                                \
+                                         Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,                     \
+                                         Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                     \
+    using scalar_view_t   = Kokkos::View<SCALAR *, KokkosKernels::default_layout,                                      \
+                                       Kokkos::Device<Kokkos::SYCL, Kokkos::SYCLDeviceUSMSpace>,                     \
+                                       Kokkos::MemoryTraits<Kokkos::Unmanaged>>;                                     \
     static void spgemm_numeric(KernelHandle *handle, typename KernelHandle::nnz_lno_t m,                               \
                                typename KernelHandle::nnz_lno_t n, typename KernelHandle::nnz_lno_t k,                 \
                                c_int_view_t row_mapA, c_int_view_t entriesA, c_scalar_view_t valuesA, bool,            \
@@ -562,9 +565,9 @@ void spgemm_numeric_onemkl(KernelHandle *handle, typename KernelHandle::nnz_lno_
     }                                                                                                                  \
   };
 
-#define SPGEMM_NUMERIC_DECL_ONEMKL_S(SCALAR)                                   \
-  SPGEMM_NUMERIC_DECL_ONEMKL(SCALAR, std::int32_t, Kokkos::SYCLDeviceUSMSpace) \
-  SPGEMM_NUMERIC_DECL_ONEMKL(SCALAR, std::int64_t, Kokkos::SYCLDeviceUSMSpace)
+#define SPGEMM_NUMERIC_DECL_ONEMKL_S(SCALAR)       \
+  SPGEMM_NUMERIC_DECL_ONEMKL(SCALAR, std::int32_t) \
+  SPGEMM_NUMERIC_DECL_ONEMKL(SCALAR, std::int64_t)
 
 SPGEMM_NUMERIC_DECL_ONEMKL_S(float)
 SPGEMM_NUMERIC_DECL_ONEMKL_S(double)
