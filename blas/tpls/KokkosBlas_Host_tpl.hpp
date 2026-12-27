@@ -16,6 +16,14 @@
 #include "mkl_types.h"
 #endif
 
+// The reference BLAS only provides SYMV for real scalars: csymv and zsymv are
+// LAPACK routines. Accelerate has no CBLAS interface for them. When this macro
+// is not defined, complex SYMV uses the native implementation on host.
+#if (defined(KOKKOSKERNELS_ENABLE_TPL_LAPACK) || defined(KOKKOSKERNELS_ENABLE_TPL_MKL)) && \
+    !defined(KOKKOSKERNELS_ENABLE_TPL_ACCELERATE)
+#define KOKKOSBLAS_IMPL_HOST_COMPLEX_SYMV
+#endif
+
 namespace KokkosBlas {
 namespace Impl {
 
@@ -57,6 +65,11 @@ struct HostBlas {
   static void gemv(const char trans, KK_INT m, KK_INT n, const T alpha, const T *a, KK_INT lda, const T *b, KK_INT ldb,
                    const T beta,
                    /* */ T *c, KK_INT ldc);
+  static void symv(const char uplo, KK_INT n, const T alpha, const T *a, KK_INT lda, const T *x, KK_INT incx,
+                   const T beta, T *y, KK_INT incy);
+
+  static void hemv(const char uplo, KK_INT n, const T alpha, const T *a, KK_INT lda, const T *x, KK_INT incx,
+                   const T beta, T *y, KK_INT incy);
 
   static void ger(KK_INT m, KK_INT n, const T alpha, const T *x, KK_INT incx, const T *y, KK_INT incy, T *a,
                   KK_INT lda);
