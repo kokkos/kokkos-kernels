@@ -321,7 +321,121 @@ void gemm_alpha_bypass(const char* TA, const char* TB, typename MatrixC::value_t
   }
   EXPECT_TRUE(check_flag == true);
 }
+
+// Regression test for https://github.com/kokkos/kokkos-kernels/issues/3442
+//
+// B and C have a single column and are LayoutRight, but are padded: consecutive
+// rows are ld > 1 elements apart. GEMM must respect the row stride of B and C
+// (and must not write to the padding entries of C).
+//
+// The padded views are unmanaged views into (rows x ld) LayoutRight base views,
+// so that the padding entries can be filled with a sentinel and checked
+// afterwards.
+template <class Scalar, class Device>
+void impl_test_gemm_issue_3442(const char* TA, int M, int K, int ld, Scalar alpha, Scalar beta) {
+  using KAT        = KokkosKernels::ArithTraits<Scalar>;
+  using Matrix     = Kokkos::View<Scalar**, Kokkos::LayoutRight, Device>;
+  using PaddedView = Kokkos::View<Scalar**, Kokkos::LayoutRight, Device, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;
+
+  const bool A_t = !(TA[0] == 'N' || TA[0] == 'n');
+  const bool A_c = (TA[0] == 'C' || TA[0] == 'c');
+
+  Matrix A("A", A_t ? K : M, A_t ? M : K);
+  Matrix B_base("B_base", K, ld);
+  Matrix C_base("C_base", M, ld);
+
+  Kokkos::LayoutRight B_layout(K, 1), C_layout(M, 1);
+  B_layout.stride = ld;
+  C_layout.stride = ld;
+  PaddedView B(B_base.data(), B_layout);
+  PaddedView C(C_base.data(), C_layout);
+  ASSERT_EQ(B.stride(0), size_t(ld));
+  ASSERT_EQ(C.stride(0), size_t(ld));
+
+  auto A_h      = Kokkos::create_mirror_view(A);
+  auto B_base_h = Kokkos::create_mirror_view(B_base);
+  auto C_base_h = Kokkos::create_mirror_view(C_base);
+
+  // Fill base views of all three matrices. For B_base and C_base, fill
+  // the padding entries with a sentinel value so we can check later that
+  // GEMM didn't modify them.
+  for (int i = 0; i < A.extent_int(0); i++)
+    for (int j = 0; j < A.extent_int(1); j++) A_h(i, j) = Scalar((i * 7 + j * 3) % 11 - 5);
+  const Scalar sentinel = Scalar(-12345);
+  for (int i = 0; i < K; i++) {
+    B_base_h(i, 0) = Scalar(i % 5 + 1);
+    for (int j = 1; j < ld; j++) B_base_h(i, j) = sentinel;
+  }
+  for (int i = 0; i < M; i++) {
+    C_base_h(i, 0) = Scalar(i % 3 - 1);
+    for (int j = 1; j < ld; j++) C_base_h(i, j) = sentinel;
+  }
+
+  // Compute expected C on host
+  std::vector<Scalar> C_expected(M);
+  for (int i = 0; i < M; i++) {
+    Scalar sum = KAT::zero();
+    for (int k = 0; k < K; k++) {
+      Scalar a = A_t ? A_h(k, i) : A_h(i, k);
+      if (A_c) a = KAT::conj(a);
+      sum += a * B_base_h(k, 0);
+    }
+    C_expected[i] = beta * C_base_h(i, 0) + alpha * sum;
+  }
+
+  Kokkos::deep_copy(A, A_h);
+  Kokkos::deep_copy(B_base, B_base_h);
+  Kokkos::deep_copy(C_base, C_base_h);
+
+  KokkosBlas::gemm(TA, "N", alpha, A, B, beta, C);
+
+  Kokkos::deep_copy(C_base_h, C_base);
+  Kokkos::deep_copy(B_base_h, B_base);
+
+  const auto tol = 10 * KAT::eps() * (Kokkos::abs(alpha) * K * 50 + Kokkos::abs(beta) * 2);
+  int num_errors = 0;
+  for (int i = 0; i < M; i++) {
+    if (Kokkos::abs(C_base_h(i, 0) - C_expected[i]) > tol) {
+      if (num_errors < 10)
+        std::cout << "issue 3442 (TA=" << TA << ", M=" << M << ", K=" << K << ", ld=" << ld << "): C(" << i
+                  << ",0) = " << C_base_h(i, 0) << ", expected " << C_expected[i] << '\n';
+      num_errors++;
+    }
+    for (int j = 1; j < ld; j++) {
+      if (C_base_h(i, j) != sentinel) {
+        if (num_errors < 10)
+          std::cout << "issue 3442 (TA=" << TA << ", M=" << M << ", K=" << K << ", ld=" << ld
+                    << "): padding entry C_base(" << i << "," << j << ") was overwritten\n";
+        num_errors++;
+      }
+    }
+  }
+  // B is input-only, make sure it was not touched either
+  for (int i = 0; i < K; i++) {
+    if (B_base_h(i, 0) != Scalar(i % 5 + 1)) num_errors++;
+    for (int j = 1; j < ld; j++)
+      if (B_base_h(i, j) != sentinel) num_errors++;
+  }
+  EXPECT_EQ(num_errors, 0) << "TA=" << TA << ", M=" << M << ", K=" << K << ", ld=" << ld;
+}
 }  // namespace Test
+
+template <typename Scalar>
+void test_gemm_issue_3442() {
+  std::vector<const char*> modes = {"N", "T"};
+  if constexpr (KokkosKernels::ArithTraits<Scalar>::is_complex) modes.push_back("C");
+  const Scalar alpha = 2;
+  for (Scalar beta : {Scalar(0), Scalar(3)}) {
+    for (auto amode : modes) {
+      // Exactly the reproducer from the issue (A = 4x4, ld = 2)
+      Test::impl_test_gemm_issue_3442<Scalar, TestDevice>(amode, 4, 4, 2, alpha, beta);
+      Test::impl_test_gemm_issue_3442<Scalar, TestDevice>(amode, 13, 17, 5, alpha, beta);
+      Test::impl_test_gemm_issue_3442<Scalar, TestDevice>(amode, 50, 40, 3, alpha, beta);
+      // ld == 1 (no padding) for comparison
+      Test::impl_test_gemm_issue_3442<Scalar, TestDevice>(amode, 50, 40, 1, alpha, beta);
+    }
+  }
+}
 
 template <typename Scalar, typename Layout>
 void test_gemm() {
@@ -424,36 +538,18 @@ TEST_F(TestCategory, gemm_double) {
 #if defined(KOKKOSKERNELS_INST_COMPLEX_DOUBLE) || \
     (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
 TEST_F(TestCategory, gemm_complex_double) {
-#if defined(KOKKOS_ENABLE_SYCL)
-  constexpr bool skip_complex = std::is_same_v<typename TestDevice::execution_space, Kokkos::SYCL>;
-#else
-  constexpr bool skip_complex = false;
-#endif
-  if constexpr (skip_complex) {
-    GTEST_SKIP();
-  } else {
-    Kokkos::Profiling::pushRegion("KokkosBlas::Test::gemm_complex_double");
-    test_gemm_enabled_layouts<Kokkos::complex<double>>();
-    Kokkos::Profiling::popRegion();
-  }
+  Kokkos::Profiling::pushRegion("KokkosBlas::Test::gemm_complex_double");
+  test_gemm_enabled_layouts<Kokkos::complex<double>>();
+  Kokkos::Profiling::popRegion();
 }
 #endif
 
 #if defined(KOKKOSKERNELS_INST_COMPLEX_FLOAT) || \
     (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
 TEST_F(TestCategory, gemm_complex_float) {
-#if defined(KOKKOS_ENABLE_SYCL)
-  constexpr bool skip_complex = std::is_same_v<typename TestDevice::execution_space, Kokkos::SYCL>;
-#else
-  constexpr bool skip_complex = false;
-#endif
-  if constexpr (skip_complex) {
-    GTEST_SKIP();
-  } else {
-    Kokkos::Profiling::pushRegion("KokkosBlas::Test::gemm_complex_float");
-    test_gemm_enabled_layouts<Kokkos::complex<float>>();
-    Kokkos::Profiling::popRegion();
-  }
+  Kokkos::Profiling::pushRegion("KokkosBlas::Test::gemm_complex_float");
+  test_gemm_enabled_layouts<Kokkos::complex<float>>();
+  Kokkos::Profiling::popRegion();
 }
 #endif
 
@@ -471,4 +567,26 @@ TEST_F(TestCategory, gemm_mixed_scalar_complex_float_float) {
   test_gemm_mixed_scalars<Kokkos::complex<float>, float>();
   Kokkos::Profiling::popRegion();
 }
+#endif
+
+// Issue 3442: LayoutRight B/C with a single column but padded rows
+#if defined(KOKKOSKERNELS_INST_LAYOUTRIGHT) || \
+    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
+#if defined(KOKKOSKERNELS_INST_DOUBLE) || \
+    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
+TEST_F(TestCategory, gemm_issue_3442_double) {
+  Kokkos::Profiling::pushRegion("KokkosBlas::Test::gemm_issue_3442_double");
+  test_gemm_issue_3442<double>();
+  Kokkos::Profiling::popRegion();
+}
+#endif
+
+#if defined(KOKKOSKERNELS_INST_COMPLEX_DOUBLE) || \
+    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
+TEST_F(TestCategory, gemm_issue_3442_complex_double) {
+  Kokkos::Profiling::pushRegion("KokkosBlas::Test::gemm_issue_3442_complex_double");
+  test_gemm_issue_3442<Kokkos::complex<double>>();
+  Kokkos::Profiling::popRegion();
+}
+#endif
 #endif
