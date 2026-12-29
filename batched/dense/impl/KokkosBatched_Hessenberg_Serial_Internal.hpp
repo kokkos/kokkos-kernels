@@ -67,17 +67,17 @@ struct SerialHessenbergInternal {
         // partition A22 into 2x1
         A22_part2x1.partWithAT(A_part3x3.A22, m_A22, 1);
 
-        // left apply householder to partitioned A22
-        SerialApplyLeftHouseholderInternal::invoke(m_A22_b, n_A22, tau, A21_part2x1.AB, as0, A22_part2x1.AT, as1,
-                                                   A22_part2x1.AB, as0, as1, w);
+        // left apply H^H to partitioned A22
+        SerialApplyLeftHouseholderInternal<Trans::Transpose>::invoke(m_A22_b, n_A22, tau, A21_part2x1.AB, as0,
+                                                                     A22_part2x1.AT, as1, A22_part2x1.AB, as0, as1, w);
 
         // partition A*2 column into 1x2
         A2_part1x2.partWithAL(A_part3x3.A02, n_A22, 1);
 
-        // right apply householder to A*2 colums
+        // right apply H to A*2 columns
         const int n_A22_r = n_A22 - 1;
-        SerialApplyRightHouseholderInternal::invoke(m, n_A22_r, tau, A21_part2x1.AB, as0, A2_part1x2.AL, as0,
-                                                    A2_part1x2.AR, as0, as1, w);
+        SerialApplyRightHouseholderInternal<Trans::NoTranspose>::invoke(m, n_A22_r, tau, A21_part2x1.AB, as0,
+                                                                        A2_part1x2.AL, as0, A2_part1x2.AR, as0, as1, w);
       }
       /// -----------------------------------------------------
       A_part2x2.mergeToATL(A_part3x3);
