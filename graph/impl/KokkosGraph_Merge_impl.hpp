@@ -250,9 +250,20 @@ struct HierarchicalMerger {
                   "KokkoGraph::merge_into ExecSpace must be able to access C");
 
     // choose the team path length based on resources
-    const size_t teamPathLength   = 256;
-    const size_t leagueSize       = (c.size() + teamPathLength - 1) / teamPathLength;
-    const size_t teamSize         = 128;
+    const size_t teamPathLength = 256;
+    const size_t leagueSize     = (c.size() + teamPathLength - 1) / teamPathLength;
+    size_t teamSize             = 128;
+
+    // A device can support a smaller team than the size above. Ask the policy
+    // for the limit, which needs a functor, so build one with a provisional
+    // thread path length and then build the real one with the final team size.
+    {
+      const size_t provisionalThreadPathLength = (teamPathLength + teamSize - 1) / teamSize;
+      merger_type provisional(c, a, b, teamPathLength, provisionalThreadPathLength);
+      const size_t maxTeamSize = team_policy_type(space, leagueSize, teamSize)
+                                     .team_size_max(provisional, Kokkos::ParallelForTag());
+      if (teamSize > maxTeamSize) teamSize = maxTeamSize;
+    }
     const size_t threadPathLength = (teamPathLength + teamSize - 1) / teamSize;
 
     // Do the parallel merge
