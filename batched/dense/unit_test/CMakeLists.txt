@@ -84,6 +84,7 @@ set(BATCHED_DLA_SPLIT_GROUPS
   TeamVectorUTV
   Copy
   Dot
+  Gbmv
   Iamax
   Nrm
   Rot
