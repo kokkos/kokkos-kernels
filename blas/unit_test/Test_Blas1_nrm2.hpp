@@ -9,8 +9,8 @@
 namespace Test {
 template <class ViewTypeA, class Device>
 void impl_test_nrm2(int N) {
-  typedef typename ViewTypeA::value_type ScalarA;
-  typedef KokkosKernels::ArithTraits<ScalarA> AT;
+  using ScalarA = typename ViewTypeA::value_type;
+  using AT = KokkosKernels::ArithTraits<ScalarA>;
 
   TestUtils::view_stride_adapter<ViewTypeA> a("a", N);
 
@@ -83,139 +83,55 @@ void impl_test_nrm2_mv(int N, int K) {
 }
 }  // namespace Test
 
-template <class ScalarA, class Device>
-int test_nrm2() {
-  const int Nbig = TestUtils::is_half_v<ScalarA> ? 128 : 1024;
-#if defined(KOKKOSKERNELS_INST_LAYOUTLEFT) || \
-    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
-  typedef Kokkos::View<ScalarA*, Kokkos::LayoutLeft, Device> view_type_a_ll;
-  Test::impl_test_nrm2<view_type_a_ll, Device>(0);
-  Test::impl_test_nrm2<view_type_a_ll, Device>(13);
-  Test::impl_test_nrm2<view_type_a_ll, Device>(Nbig);
-  // Test::impl_test_nrm2<view_type_a_ll, Device>(132231);
-#endif
+template <class Scalar, class Layout, class ExecSpace>
+int test_nrm2(std::vector<std::pair<int, int>>& vector_lengths) {
+  using view_type = Kokkos::View<Scalar*, Layout, ExecSpace>;
+  for (auto pair : vector_lengths) Test::impl_test_nrm2<view_type, ExecSpace>(pair.first);
 
-#if defined(KOKKOSKERNELS_INST_LAYOUTRIGHT) || \
-    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
-  typedef Kokkos::View<ScalarA*, Kokkos::LayoutRight, Device> view_type_a_lr;
-  Test::impl_test_nrm2<view_type_a_lr, Device>(0);
-  Test::impl_test_nrm2<view_type_a_lr, Device>(13);
-  Test::impl_test_nrm2<view_type_a_lr, Device>(Nbig);
-  // Test::impl_test_nrm2<view_type_a_lr, Device>(132231);
-#endif
+  const int Nbig = TestUtils::is_half_v<Scalar> ? 128 : 1024;
+  Test::impl_test_nrm2<view_type, ExecSpace>(Nbig);
+  // Test::impl_test_nrm2<view_type, ExecSpace>(132231);
 
 #if (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
-  typedef Kokkos::View<ScalarA*, Kokkos::LayoutStride, Device> view_type_a_ls;
-  Test::impl_test_nrm2<view_type_a_ls, Device>(0);
-  Test::impl_test_nrm2<view_type_a_ls, Device>(13);
-  Test::impl_test_nrm2<view_type_a_ls, Device>(Nbig);
-  // Test::impl_test_nrm2<view_type_a_ls, Device>(132231);
+  using strided_view_type = Kokkos::View<Scalar*, Kokkos::LayoutStride, ExecSpace>;
+  for (auto pair : vector_lengths) Test::impl_test_nrm2<strided_view_type, ExecSpace>(pair.first);
+  Test::impl_test_nrm2<strided_view_type, ExecSpace>(Nbig);
+  // Test::impl_test_nrm2<view_type, ExecSpace>(132231);
 #endif
 
   return 1;
 }
 
-template <class ScalarA, class Device>
-int test_nrm2_mv() {
-  const int Nbig = TestUtils::is_half_v<ScalarA> ? 128 : 1024;
-#if defined(KOKKOSKERNELS_INST_LAYOUTLEFT) || \
-    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
-  typedef Kokkos::View<ScalarA**, Kokkos::LayoutLeft, Device> view_type_a_ll;
-  Test::impl_test_nrm2_mv<view_type_a_ll, Device>(0, 5);
-  Test::impl_test_nrm2_mv<view_type_a_ll, Device>(13, 5);
-  Test::impl_test_nrm2_mv<view_type_a_ll, Device>(Nbig, 5);
-  Test::impl_test_nrm2_mv<view_type_a_ll, Device>(789, 1);
-  // Test::impl_test_nrm2_mv<view_type_a_ll, Device>(132231,5);
-#endif
-
-#if defined(KOKKOSKERNELS_INST_LAYOUTRIGHT) || \
-    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
-  typedef Kokkos::View<ScalarA**, Kokkos::LayoutRight, Device> view_type_a_lr;
-  Test::impl_test_nrm2_mv<view_type_a_lr, Device>(0, 5);
-  Test::impl_test_nrm2_mv<view_type_a_lr, Device>(13, 5);
-  Test::impl_test_nrm2_mv<view_type_a_lr, Device>(Nbig, 5);
-  Test::impl_test_nrm2_mv<view_type_a_lr, Device>(789, 1);
-  // Test::impl_test_nrm2_mv<view_type_a_lr, Device>(132231,5);
-#endif
+template <class Scalar, class Layout, class ExecSpace>
+int test_nrm2_mv(std::vector<std::pair<int, int>>& vector_lengths) {
+  const int Nbig = TestUtils::is_half_v<Scalar> ? 128 : 1024;
+  using view_type = Kokkos::View<Scalar**, Layout, ExecSpace>;
+  for (auto pair : vector_lengths) Test::impl_test_nrm2_mv<view_type, ExecSpace>(pair.first, pair.second);
+  Test::impl_test_nrm2_mv<view_type, ExecSpace>(Nbig, 5);
+  // Test::impl_test_nrm2_mv<view_type, ExecSpace>(132231,5);
 
 #if (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
-  typedef Kokkos::View<ScalarA**, Kokkos::LayoutStride, Device> view_type_a_ls;
-  Test::impl_test_nrm2_mv<view_type_a_ls, Device>(0, 5);
-  Test::impl_test_nrm2_mv<view_type_a_ls, Device>(13, 5);
-  Test::impl_test_nrm2_mv<view_type_a_ls, Device>(Nbig, 5);
-  Test::impl_test_nrm2_mv<view_type_a_ls, Device>(789, 1);
-  // Test::impl_test_nrm2_mv<view_type_a_ls, Device>(132231,5);
+  using strided_view_type = Kokkos::View<Scalar**, Kokkos::LayoutStride, ExecSpace>;
+  for (auto pair : vector_lengths) Test::impl_test_nrm2_mv<strided_view_type, ExecSpace>(pair.first, pair.second);
+  Test::impl_test_nrm2_mv<strided_view_type, ExecSpace>(Nbig, 5);
+  // Test::impl_test_nrm2_mv<view_type, ExecSpace>(132231,5);
 #endif
 
   return 1;
 }
 
-#if defined(KOKKOSKERNELS_INST_HALF) || \
-    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS) && !KOKKOS_HALF_T_IS_FLOAT)
-TEST_F(TestCategory, nrm2_half) {
-  Kokkos::Profiling::pushRegion("KokkosBlas::Test::nrm2_half");
-  test_nrm2<Kokkos::Experimental::half_t, TestDevice>();
+TYPED_TEST(BLAS_Tests, nrm2) {
+  Kokkos::Profiling::pushRegion("BLAS_Typed_Tests::nrm2");
+  test_nrm2<typename TypeParam::scalar_type,
+	    typename TypeParam::layout_type,
+	    typename TypeParam::execution_space>(this->vector_lengths);
   Kokkos::Profiling::popRegion();
 }
-TEST_F(TestCategory, nrm2_mv_half) {
-  Kokkos::Profiling::pushRegion("KokkosBlas::Test::nrm2_mv_half");
-  test_nrm2_mv<Kokkos::Experimental::half_t, TestDevice>();
-  Kokkos::Profiling::popRegion();
-}
-#endif
 
-#if defined(KOKKOSKERNELS_INST_FLOAT) || \
-    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
-TEST_F(TestCategory, nrm2_float) {
-  Kokkos::Profiling::pushRegion("KokkosBlas::Test::nrm2_float");
-  test_nrm2<float, TestDevice>();
+TYPED_TEST(BLAS_Tests, nrm2_mv) {
+  Kokkos::Profiling::pushRegion("BLAS_Typed_Tests::nrm2");
+  test_nrm2_mv<typename TypeParam::scalar_type,
+	       typename TypeParam::layout_type,
+	       typename TypeParam::execution_space>(this->vector_lengths);
   Kokkos::Profiling::popRegion();
 }
-TEST_F(TestCategory, nrm2_mv_float) {
-  Kokkos::Profiling::pushRegion("KokkosBlas::Test::nrm2_mv_float");
-  test_nrm2_mv<float, TestDevice>();
-  Kokkos::Profiling::popRegion();
-}
-#endif
-
-#if defined(KOKKOSKERNELS_INST_DOUBLE) || \
-    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
-TEST_F(TestCategory, nrm2_double) {
-  Kokkos::Profiling::pushRegion("KokkosBlas::Test::nrm2_double");
-  test_nrm2<double, TestDevice>();
-  Kokkos::Profiling::popRegion();
-}
-TEST_F(TestCategory, nrm2_mv_double) {
-  Kokkos::Profiling::pushRegion("KokkosBlas::Test::nrm2_mv_double");
-  test_nrm2_mv<double, TestDevice>();
-  Kokkos::Profiling::popRegion();
-}
-#endif
-
-#if defined(KOKKOSKERNELS_INST_COMPLEX_DOUBLE) || \
-    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
-TEST_F(TestCategory, nrm2_complex_double) {
-  Kokkos::Profiling::pushRegion("KokkosBlas::Test::nrm2_complex_double");
-  test_nrm2<Kokkos::complex<double>, TestDevice>();
-  Kokkos::Profiling::popRegion();
-}
-TEST_F(TestCategory, nrm2_mv_complex_double) {
-  Kokkos::Profiling::pushRegion("KokkosBlas::Test::nrm2_mv_complex_double");
-  test_nrm2_mv<Kokkos::complex<double>, TestDevice>();
-  Kokkos::Profiling::popRegion();
-}
-#endif
-
-#if defined(KOKKOSKERNELS_INST_INT) || \
-    (!defined(KOKKOSKERNELS_ETI_ONLY) && !defined(KOKKOSKERNELS_IMPL_CHECK_ETI_CALLS))
-TEST_F(TestCategory, nrm2_int) {
-  Kokkos::Profiling::pushRegion("KokkosBlas::Test::nrm2_int");
-  test_nrm2<int, TestDevice>();
-  Kokkos::Profiling::popRegion();
-}
-TEST_F(TestCategory, nrm2_mv_int) {
-  Kokkos::Profiling::pushRegion("KokkosBlas::Test::nrm2_mv_int");
-  test_nrm2_mv<int, TestDevice>();
-  Kokkos::Profiling::popRegion();
-}
-#endif

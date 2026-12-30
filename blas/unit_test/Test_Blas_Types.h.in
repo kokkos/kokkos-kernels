@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// SPDX-FileCopyrightText: Copyright Contributors to the Kokkos project
+
+#ifndef TEST_BLAS_TYPES_H
+#define TEST_BLAS_TYPES_H
+
+template <typename Scalar, typename Layout, typename ExecSpace>
+struct test_types_combination {
+  using scalar_type     = Scalar;
+  using layout_type     = Layout;
+  using execution_space = ExecSpace;
+};
+
+using type_combos = ::testing::Types<@TEST_TYPE_COMBOS@>;
+
+#endif  // TEST_BLAS_TYPES_H
