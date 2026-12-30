@@ -30,13 +30,13 @@ struct nrm2_eti_spec_avail {
 // We may spread out definitions (see _INST macro below) across one or
 // more .cpp files.
 //
-#define KOKKOSBLAS1_NRM2_ETI_SPEC_AVAIL(SCALAR, LAYOUT, EXEC_SPACE)                                    \
+#define KOKKOSBLAS1_NRM2_ETI_SPEC_AVAIL(SCALAR, EXEC_SPACE)                                    \
   template <>                                                                                          \
   struct nrm2_eti_spec_avail<                                                                          \
       EXEC_SPACE,                                                                                      \
-      Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type, LAYOUT, \
+      Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, \
                    Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,                       \
-      Kokkos::View<const SCALAR*, LAYOUT, EXEC_SPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1> {  \
+      Kokkos::View<const SCALAR*, Kokkos::LayoutLeft, EXEC_SPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1> {  \
     enum : bool { value = true };                                                                      \
   };
 
@@ -51,7 +51,7 @@ struct nrm2_eti_spec_avail {
   template <>                                                                                           \
   struct nrm2_eti_spec_avail<                                                                           \
       EXEC_SPACE,                                                                                       \
-      Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type*, LAYOUT, \
+      Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type*, Kokkos::LayoutLeft, \
                    Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,                        \
       Kokkos::View<const SCALAR**, LAYOUT, EXEC_SPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 2> {  \
     enum : bool { value = true };                                                                       \
@@ -80,18 +80,10 @@ struct Nrm2<execution_space, RMV, XMV, 1, false, KOKKOSKERNELS_IMPL_COMPILE_LIBR
   typedef typename XMV::size_type size_type;
 
   static void nrm2(const execution_space& space, const RMV& R, const XMV& X, const bool& take_sqrt) {
-    static_assert(Kokkos::is_view<RMV>::value,
-                  "KokkosBlas::Impl::"
-                  "Nrm2<1-D>: RMV is not a Kokkos::View.");
-    static_assert(Kokkos::is_view<XMV>::value,
-                  "KokkosBlas::Impl::"
-                  "Nrm2<1-D>: XMV is not a Kokkos::View.");
-    static_assert(RMV::rank == 0,
-                  "KokkosBlas::Impl::Nrm2<1-D>: "
-                  "RMV is not rank 0.");
-    static_assert(XMV::rank == 1,
-                  "KokkosBlas::Impl::Nrm2<1-D>: "
-                  "XMV is not rank 1.");
+    static_assert(Kokkos::is_view<RMV>::value, "KokkosBlas::Impl::Nrm2<1-D>: RMV is not a Kokkos::View.");
+    static_assert(Kokkos::is_view<XMV>::value, "KokkosBlas::Impl::Nrm2<1-D>: XMV is not a Kokkos::View.");
+    static_assert(RMV::rank == 0, "KokkosBlas::Impl::Nrm2<1-D>: RMV is not rank 0.");
+    static_assert(XMV::rank == 1, "KokkosBlas::Impl::Nrm2<1-D>: XMV is not rank 1.");
     Kokkos::Profiling::pushRegion(KOKKOSKERNELS_IMPL_COMPILE_LIBRARY ? "KokkosBlas::nrm2[ETI]"
                                                                      : "KokkosBlas::nrm2[noETI]");
 #ifdef KOKKOSKERNELS_ENABLE_CHECK_SPECIALIZATION
@@ -118,18 +110,10 @@ struct Nrm2<execution_space, RV, XMV, 2, false, KOKKOSKERNELS_IMPL_COMPILE_LIBRA
   typedef typename XMV::size_type size_type;
 
   static void nrm2(const execution_space& space, const RV& R, const XMV& X, const bool& take_sqrt) {
-    static_assert(Kokkos::is_view<RV>::value,
-                  "KokkosBlas::Impl::"
-                  "Nrm2<2-D>: RV is not a Kokkos::View.");
-    static_assert(Kokkos::is_view<XMV>::value,
-                  "KokkosBlas::Impl::"
-                  "Nrm2<2-D>: XMV is not a Kokkos::View.");
-    static_assert(RV::rank == 1,
-                  "KokkosBlas::Impl::Nrm2<2-D>: "
-                  "RV is not rank 1.");
-    static_assert(XMV::rank == 2,
-                  "KokkosBlas::Impl::Nrm2<2-D>: "
-                  "XMV is not rank 2.");
+    static_assert(Kokkos::is_view<RV>::value, "KokkosBlas::Impl::Nrm2<2-D>: RV is not a Kokkos::View.");
+    static_assert(Kokkos::is_view<XMV>::value, "KokkosBlas::Impl::Nrm2<2-D>: XMV is not a Kokkos::View.");
+    static_assert(RV::rank == 1, "KokkosBlas::Impl::Nrm2<2-D>: RV is not rank 1.");
+    static_assert(XMV::rank == 2, "KokkosBlas::Impl::Nrm2<2-D>: XMV is not rank 2.");
     Kokkos::Profiling::pushRegion(KOKKOSKERNELS_IMPL_COMPILE_LIBRARY ? "KokkosBlas::nrm2[ETI]"
                                                                      : "KokkosBlas::nrm2[noETI]");
 #ifdef KOKKOSKERNELS_ENABLE_CHECK_SPECIALIZATION
@@ -174,12 +158,12 @@ struct Nrm2<execution_space, RV, XMV, 2, false, KOKKOSKERNELS_IMPL_COMPILE_LIBRA
 // We may spread out definitions (see _DEF macro below) across one or
 // more .cpp files.
 //
-#define KOKKOSBLAS1_NRM2_ETI_SPEC_DECL(SCALAR, LAYOUT, EXEC_SPACE)                                     \
+#define KOKKOSBLAS1_NRM2_ETI_SPEC_DECL(SCALAR, EXEC_SPACE)                                     \
   extern template struct Nrm2<                                                                         \
       EXEC_SPACE,                                                                                      \
-      Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type, LAYOUT, \
+      Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type, Kokkos::LayoutLeft, \
                    Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,                       \
-      Kokkos::View<const SCALAR*, LAYOUT, EXEC_SPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1, false, true>;
+      Kokkos::View<const SCALAR*, Kokkos::LayoutLeft, EXEC_SPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1, false, true>;
 
 #include <generated_specializations_hpp/KokkosBlas1_nrm2_eti_spec_decl.hpp>
 
@@ -188,11 +172,11 @@ struct Nrm2<execution_space, RV, XMV, 2, false, KOKKOSKERNELS_IMPL_COMPILE_LIBRA
 // KokkosBlas::Impl::Nrm2 for rank == 1.  This is NOT for users!!!  We
 // use this macro in one or more .cpp files in this directory.
 //
-#define KOKKOSBLAS1_NRM2_ETI_SPEC_INST(SCALAR, LAYOUT, EXEC_SPACE)                                                   \
+#define KOKKOSBLAS1_NRM2_ETI_SPEC_INST(SCALAR, EXEC_SPACE)                                                   \
   template struct Nrm2<EXEC_SPACE,                                                                                   \
                        Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type,      \
-                                    LAYOUT, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,            \
-                       Kokkos::View<const SCALAR*, LAYOUT, EXEC_SPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1, \
+                                    Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,            \
+                       Kokkos::View<const SCALAR*, Kokkos::LayoutLeft, EXEC_SPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 1, \
                        false, true>;
 
 //
@@ -205,7 +189,7 @@ struct Nrm2<execution_space, RV, XMV, 2, false, KOKKOSKERNELS_IMPL_COMPILE_LIBRA
 #define KOKKOSBLAS1_NRM2_MV_ETI_SPEC_DECL(SCALAR, LAYOUT, EXEC_SPACE)                                   \
   extern template struct Nrm2<                                                                          \
       EXEC_SPACE,                                                                                       \
-      Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type*, LAYOUT, \
+      Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type*, Kokkos::LayoutLeft, \
                    Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,                        \
       Kokkos::View<const SCALAR**, LAYOUT, EXEC_SPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 2, false, true>;
 
@@ -219,7 +203,7 @@ struct Nrm2<execution_space, RV, XMV, 2, false, KOKKOSKERNELS_IMPL_COMPILE_LIBRA
 #define KOKKOSBLAS1_NRM2_MV_ETI_SPEC_INST(SCALAR, LAYOUT, EXEC_SPACE)                                                 \
   template struct Nrm2<EXEC_SPACE,                                                                                    \
                        Kokkos::View<typename KokkosKernels::Details::InnerProductSpaceTraits<SCALAR>::mag_type*,      \
-                                    LAYOUT, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >,             \
+                                    Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, \
                        Kokkos::View<const SCALAR**, LAYOUT, EXEC_SPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged> >, 2, \
                        false, true>;
 

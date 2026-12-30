@@ -25,20 +25,21 @@ inline void nrm1_print_specialization() {
 namespace KokkosBlas {
 namespace Impl {
 
-#define KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(SCALAR, EXECSPACE)                                                         \
-  template <bool ETI_SPEC_AVAIL>                                                                                       \
-  struct Nrm1<EXECSPACE,                                                                                               \
+#define KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(SCALAR)                                                                    \
+  template <typename ExecSpace, bool ETI_SPEC_AVAIL>                                                                   \
+    requires std::is_same_v<typename ExecSpace::memory_space, Kokkos::HostSpace>                                       \
+  struct Nrm1<ExecSpace,                                                                                               \
               Kokkos::View<typename KokkosKernels::ArithTraits<SCALAR>::mag_type, Kokkos::LayoutLeft,                  \
                            Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>,                                \
-              Kokkos::View<const SCALAR*, Kokkos::LayoutLeft, EXECSPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, 1,  \
+              Kokkos::View<const SCALAR*, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>, 1,  \
               true, ETI_SPEC_AVAIL> {                                                                                  \
     using mag_type = typename KokkosKernels::ArithTraits<SCALAR>::mag_type;                                            \
     using RV = Kokkos::View<mag_type, Kokkos::LayoutLeft, Kokkos::HostSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>; \
-    using XV = Kokkos::View<const SCALAR*, Kokkos::LayoutLeft, EXECSPACE, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;    \
+    using XV = Kokkos::View<const SCALAR*, Kokkos::LayoutLeft, ExecSpace, Kokkos::MemoryTraits<Kokkos::Unmanaged>>;    \
     using size_type = typename XV::size_type;                                                                          \
                                                                                                                        \
-    static void nrm1(const EXECSPACE& space, RV& R, const XV& X) {                                                     \
-      Kokkos::Profiling::pushRegion("KokkosBlas::nrm1[TPL_BLAS," #SCALAR "]");                                         \
+    static void nrm1(const ExecSpace& space, RV& R, const XV& X) {                                                     \
+      Kokkos::Profiling::pushRegion("KokkosBlas::nrm1[TPL_BLAS," + KokkosKernels::ArithTraits<SCALAR>::name() + "]");  \
       const size_type numElems = X.extent(0);                                                                          \
       if (numElems < static_cast<size_type>(INT_MAX)) {                                                                \
         nrm1_print_specialization<RV, XV>();                                                                           \
@@ -51,32 +52,16 @@ namespace Impl {
           R() = HostBlas<SCALAR>::asum(N, X.data(), one);                                                              \
         }                                                                                                              \
       } else {                                                                                                         \
-        Nrm1<EXECSPACE, RV, XV, 1, false, ETI_SPEC_AVAIL>::nrm1(space, R, X);                                          \
+        Nrm1<ExecSpace, RV, XV, 1, false, ETI_SPEC_AVAIL>::nrm1(space, R, X);                                          \
       }                                                                                                                \
       Kokkos::Profiling::popRegion();                                                                                  \
     }                                                                                                                  \
   };
 
-#if defined(KOKKOS_ENABLE_SERIAL)
-KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(float, Kokkos::Serial)
-KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(double, Kokkos::Serial)
-KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(Kokkos::complex<float>, Kokkos::Serial)
-KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(Kokkos::complex<double>, Kokkos::Serial)
-#endif
-
-#if defined(KOKKOS_ENABLE_OPENMP)
-KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(float, Kokkos::OpenMP)
-KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(double, Kokkos::OpenMP)
-KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(Kokkos::complex<float>, Kokkos::OpenMP)
-KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(Kokkos::complex<double>, Kokkos::OpenMP)
-#endif
-
-#if defined(KOKKOS_ENABLE_THREADS)
-KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(float, Kokkos::Threads)
-KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(double, Kokkos::Threads)
-KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(Kokkos::complex<float>, Kokkos::Threads)
-KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(Kokkos::complex<double>, Kokkos::Threads)
-#endif
+KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(float)
+KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(double)
+KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(Kokkos::complex<float>)
+KOKKOSBLAS1_NRM1_TPL_SPEC_DECL_BLAS(Kokkos::complex<double>)
 
 }  // namespace Impl
 }  // namespace KokkosBlas
