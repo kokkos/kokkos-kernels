@@ -10,4 +10,4 @@ jobs:
       actions: read
       contents: write
       id-token: write
-    uses: kokkos/kokkos/.github/workflows/publish-release.yml@1fb3dd3e4fe213dcef7a0686a51b9315bf38e6cd
+    uses: kokkos/kokkos/.github/workflows/publish-release.yml@0394bad07ed2a9bf5bc9ac1275a3585aed69e9b4
