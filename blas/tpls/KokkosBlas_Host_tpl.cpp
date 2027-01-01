@@ -214,6 +214,33 @@ void F77_BLAS_MANGLE(zgemv, ZGEMV)(const char*, KK_INT*, KK_INT*, const std::com
                                    /* */ std::complex<double>*, KK_INT*);
 
 ///
+/// Symv
+///
+void F77_BLAS_MANGLE(ssymv, SSYMV)(const char*, KK_INT*, const float*, const float*, KK_INT*, const float*, KK_INT*,
+                                   const float*, float*, KK_INT*);
+void F77_BLAS_MANGLE(dsymv, DSYMV)(const char*, KK_INT*, const double*, const double*, KK_INT*, const double*, KK_INT*,
+                                   const double*, double*, KK_INT*);
+#if defined(KOKKOSBLAS_IMPL_HOST_COMPLEX_SYMV)
+// The complex symmetric (not Hermitian) routines are part of LAPACK, not of the reference BLAS
+void F77_BLAS_MANGLE(csymv, CSYMV)(const char*, KK_INT*, const std::complex<float>*, const std::complex<float>*,
+                                   KK_INT*, const std::complex<float>*, KK_INT*, const std::complex<float>*,
+                                   /* */ std::complex<float>*, KK_INT*);
+void F77_BLAS_MANGLE(zsymv, ZSYMV)(const char*, KK_INT*, const std::complex<double>*, const std::complex<double>*,
+                                   KK_INT*, const std::complex<double>*, KK_INT*, const std::complex<double>*,
+                                   /* */ std::complex<double>*, KK_INT*);
+#endif
+
+///
+/// Hemv
+///
+void F77_BLAS_MANGLE(chemv, CHEMV)(const char*, KK_INT*, const std::complex<float>*, const std::complex<float>*,
+                                   KK_INT*, const std::complex<float>*, KK_INT*, const std::complex<float>*,
+                                   /* */ std::complex<float>*, KK_INT*);
+void F77_BLAS_MANGLE(zhemv, ZHEMV)(const char*, KK_INT*, const std::complex<double>*, const std::complex<double>*,
+                                   KK_INT*, const std::complex<double>*, KK_INT*, const std::complex<double>*,
+                                   /* */ std::complex<double>*, KK_INT*);
+
+///
 /// Ger
 ///
 void F77_BLAS_MANGLE(sger, SGER)(KK_INT*, KK_INT*, const float*, const float*, KK_INT*, const float*, KK_INT*, float*,
@@ -422,6 +449,15 @@ void F77_BLAS_MANGLE(zscal, ZSCAL)(const KK_INT* N, const std::complex<double>* 
 #define F77_FUNC_CGEMV F77_BLAS_MANGLE(cgemv, CGEMV)
 #define F77_FUNC_ZGEMV F77_BLAS_MANGLE(zgemv, ZGEMV)
 
+#define F77_FUNC_SSYMV F77_BLAS_MANGLE(ssymv, SSYMV)
+#define F77_FUNC_DSYMV F77_BLAS_MANGLE(dsymv, DSYMV)
+#if defined(KOKKOSBLAS_IMPL_HOST_COMPLEX_SYMV)
+#define F77_FUNC_CSYMV F77_BLAS_MANGLE(csymv, CSYMV)
+#define F77_FUNC_ZSYMV F77_BLAS_MANGLE(zsymv, ZSYMV)
+#endif
+#define F77_FUNC_CHEMV F77_BLAS_MANGLE(chemv, CHEMV)
+#define F77_FUNC_ZHEMV F77_BLAS_MANGLE(zhemv, ZHEMV)
+
 #define F77_FUNC_SGER F77_BLAS_MANGLE(sger, SGER)
 #define F77_FUNC_DGER F77_BLAS_MANGLE(dger, DGER)
 #define F77_FUNC_CGERU F77_BLAS_MANGLE(cgeru, CGERU)
@@ -577,6 +613,17 @@ void HostBlas<float>::gemv(const char trans, KK_INT m, KK_INT n, const float alp
   cblas_sgemv(acc_order, acc_trans, m, n, alpha, a, lda, x, incx, beta, y, incy);
 #else
   F77_FUNC_SGEMV(&trans, &m, &n, &alpha, a, &lda, x, &incx, &beta, y, &incy);
+#endif
+}
+template <>
+void HostBlas<float>::symv(const char uplo, KK_INT n, const float alpha, const float* a, KK_INT lda, const float* x,
+                           KK_INT incx, const float beta, float* y, KK_INT incy) {
+#if defined(KOKKOSKERNELS_ENABLE_TPL_ACCELERATE)
+  enum CBLAS_ORDER acc_order = CblasColMajor;
+  enum CBLAS_UPLO acc_uplo   = kk_to_accelerate_uplo(uplo);
+  cblas_ssymv(acc_order, acc_uplo, n, alpha, a, lda, x, incx, beta, y, incy);
+#else
+  F77_FUNC_SSYMV(&uplo, &n, &alpha, a, &lda, x, &incx, &beta, y, &incy);
 #endif
 }
 template <>
@@ -790,6 +837,17 @@ void HostBlas<double>::gemv(const char trans, KK_INT m, KK_INT n, const double a
 #endif
 }
 template <>
+void HostBlas<double>::symv(const char uplo, KK_INT n, const double alpha, const double* a, KK_INT lda, const double* x,
+                            KK_INT incx, const double beta, double* y, KK_INT incy) {
+#if defined(KOKKOSKERNELS_ENABLE_TPL_ACCELERATE)
+  enum CBLAS_ORDER acc_order = CblasColMajor;
+  enum CBLAS_UPLO acc_uplo   = kk_to_accelerate_uplo(uplo);
+  cblas_dsymv(acc_order, acc_uplo, n, alpha, a, lda, x, incx, beta, y, incy);
+#else
+  F77_FUNC_DSYMV(&uplo, &n, &alpha, a, &lda, x, &incx, &beta, y, &incy);
+#endif
+}
+template <>
 void HostBlas<double>::ger(KK_INT m, KK_INT n, const double alpha, const double* x, KK_INT incx, const double* y,
                            KK_INT incy, double* a, KK_INT lda) {
 #if defined(KOKKOSKERNELS_ENABLE_TPL_ACCELERATE)
@@ -995,6 +1053,28 @@ void HostBlas<std::complex<float> >::gemv(const char trans, KK_INT m, KK_INT n, 
 #else
   F77_FUNC_CGEMV(&trans, &m, &n, &alpha, (const std::complex<float>*)a, &lda, (const std::complex<float>*)x, &incx,
                  &beta, (std::complex<float>*)y, &incy);
+#endif
+}
+#if defined(KOKKOSBLAS_IMPL_HOST_COMPLEX_SYMV)
+template <>
+void HostBlas<std::complex<float> >::symv(const char uplo, KK_INT n, const std::complex<float> alpha,
+                                          const std::complex<float>* a, KK_INT lda, const std::complex<float>* x,
+                                          KK_INT incx, const std::complex<float> beta, std::complex<float>* y,
+                                          KK_INT incy) {
+  F77_FUNC_CSYMV(&uplo, &n, &alpha, a, &lda, x, &incx, &beta, y, &incy);
+}
+#endif
+template <>
+void HostBlas<std::complex<float> >::hemv(const char uplo, KK_INT n, const std::complex<float> alpha,
+                                          const std::complex<float>* a, KK_INT lda, const std::complex<float>* x,
+                                          KK_INT incx, const std::complex<float> beta, std::complex<float>* y,
+                                          KK_INT incy) {
+#if defined(KOKKOSKERNELS_ENABLE_TPL_ACCELERATE)
+  enum CBLAS_ORDER acc_order = CblasColMajor;
+  enum CBLAS_UPLO acc_uplo   = kk_to_accelerate_uplo(uplo);
+  cblas_chemv(acc_order, acc_uplo, n, &alpha, a, lda, x, incx, &beta, y, incy);
+#else
+  F77_FUNC_CHEMV(&uplo, &n, &alpha, a, &lda, x, &incx, &beta, y, &incy);
 #endif
 }
 template <>
@@ -1243,6 +1323,28 @@ void HostBlas<std::complex<double> >::gemv(const char trans, KK_INT m, KK_INT n,
 #else
   F77_FUNC_ZGEMV(&trans, &m, &n, &alpha, (const std::complex<double>*)a, &lda, (const std::complex<double>*)x, &incx,
                  &beta, (std::complex<double>*)y, &incy);
+#endif
+}
+#if defined(KOKKOSBLAS_IMPL_HOST_COMPLEX_SYMV)
+template <>
+void HostBlas<std::complex<double> >::symv(const char uplo, KK_INT n, const std::complex<double> alpha,
+                                           const std::complex<double>* a, KK_INT lda, const std::complex<double>* x,
+                                           KK_INT incx, const std::complex<double> beta, std::complex<double>* y,
+                                           KK_INT incy) {
+  F77_FUNC_ZSYMV(&uplo, &n, &alpha, a, &lda, x, &incx, &beta, y, &incy);
+}
+#endif
+template <>
+void HostBlas<std::complex<double> >::hemv(const char uplo, KK_INT n, const std::complex<double> alpha,
+                                           const std::complex<double>* a, KK_INT lda, const std::complex<double>* x,
+                                           KK_INT incx, const std::complex<double> beta, std::complex<double>* y,
+                                           KK_INT incy) {
+#if defined(KOKKOSKERNELS_ENABLE_TPL_ACCELERATE)
+  enum CBLAS_ORDER acc_order = CblasColMajor;
+  enum CBLAS_UPLO acc_uplo   = kk_to_accelerate_uplo(uplo);
+  cblas_zhemv(acc_order, acc_uplo, n, &alpha, a, lda, x, incx, &beta, y, incy);
+#else
+  F77_FUNC_ZHEMV(&uplo, &n, &alpha, a, &lda, x, &incx, &beta, y, &incy);
 #endif
 }
 template <>
