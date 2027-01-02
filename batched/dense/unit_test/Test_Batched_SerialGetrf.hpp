@@ -384,6 +384,84 @@ void impl_test_batched_getrf(const int N, const int BlkSize) {
   }
 }
 
+template <typename DeviceType, typename ScalarType, typename LayoutType, typename AlgoTagType>
+void impl_test_batched_getrf_rect_and_singular() {
+  using ats           = typename KokkosKernels::ArithTraits<ScalarType>;
+  using RealType      = typename ats::mag_type;
+  using View2DType    = Kokkos::View<ScalarType **, LayoutType, DeviceType>;
+  using PivView1DType = Kokkos::View<int *, LayoutType, DeviceType>;
+  using exec_space    = typename DeviceType::execution_space;
+
+  // Test rectangular and square matrices crossing the panel base-case cutoff (min(m, n) > 8)
+  const int shapes[3][2] = {{17, 11}, {11, 17}, {17, 17}};
+  Kokkos::Random_XorShift64_Pool<exec_space> rand_pool(24601);
+  ScalarType randStart, randEnd;
+  KokkosKernels::Impl::getRandomBounds(1.0, randStart, randEnd);
+
+  for (int s = 0; s < 3; ++s) {
+    const int M = shapes[s][0];
+    const int N = shapes[s][1];
+    const int K = Kokkos::min(M, N);
+    View2DType A("A", M, N), LU("LU", M, N);
+    PivView1DType ipiv("ipiv", K);
+    Kokkos::fill_random(A, rand_pool, randStart, randEnd);
+    Kokkos::deep_copy(LU, A);
+
+    int info = 0;
+    Kokkos::parallel_reduce(
+        "SerialGetrfRect", Kokkos::RangePolicy<exec_space>(0, 1),
+        KOKKOS_LAMBDA(const int, int &linfo) { linfo += KokkosBatched::SerialGetrf<AlgoTagType>::invoke(LU, ipiv); },
+        info);
+    Kokkos::fence();
+    EXPECT_EQ(info, 0);
+
+    auto h_A    = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), A);
+    auto h_LU   = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), LU);
+    auto h_ipiv = Kokkos::create_mirror_view_and_copy(Kokkos::HostSpace(), ipiv);
+
+    // Apply row swaps P * A
+    for (int i = 0; i < K; ++i) {
+      const int p = h_ipiv(i);
+      if (p != i) {
+        for (int j = 0; j < N; ++j) Kokkos::kokkos_swap(h_A(i, j), h_A(p, j));
+      }
+    }
+
+    const RealType tol = RealType(1.0e2) * ats::epsilon() * static_cast<RealType>(Kokkos::max(M, N));
+    for (int i = 0; i < M; ++i) {
+      for (int j = 0; j < N; ++j) {
+        ScalarType sum(0.0);
+        const int lim = Kokkos::min(Kokkos::min(i, j), K - 1);
+        for (int p = 0; p <= lim; ++p) {
+          const ScalarType lip = (i == p) ? ScalarType(1.0) : h_LU(i, p);
+          sum += lip * h_LU(p, j);
+        }
+        EXPECT_NEAR_KK(sum, h_A(i, j), tol);
+      }
+    }
+  }
+
+  // Singular matrix check: zero column inside panel base case (col 2) and past split (col 10)
+  const int zero_cols[2] = {2, 10};
+  for (int z = 0; z < 2; ++z) {
+    const int M = 14;
+    View2DType A("A_sing", M, M);
+    PivView1DType ipiv("ipiv_sing", M);
+    auto h_A = Kokkos::create_mirror_view(A);
+    for (int i = 0; i < M; ++i)
+      for (int j = 0; j < M; ++j) h_A(i, j) = (i == j && j != zero_cols[z]) ? ScalarType(2.0) : ScalarType(0.0);
+    Kokkos::deep_copy(A, h_A);
+
+    int info = 0;
+    Kokkos::parallel_reduce(
+        "SerialGetrfSing", Kokkos::RangePolicy<exec_space>(0, 1),
+        KOKKOS_LAMBDA(const int, int &linfo) { linfo += KokkosBatched::SerialGetrf<AlgoTagType>::invoke(A, ipiv); },
+        info);
+    Kokkos::fence();
+    EXPECT_EQ(info, zero_cols[z] + 1);
+  }
+}
+
 }  // namespace Getrf
 }  // namespace Test
 
@@ -398,6 +476,9 @@ int test_batched_getrf() {
       Test::Getrf::impl_test_batched_getrf<DeviceType, ScalarType, LayoutType, AlgoTagType>(1, i);
       Test::Getrf::impl_test_batched_getrf<DeviceType, ScalarType, LayoutType, AlgoTagType>(2, i);
     }
+    Test::Getrf::impl_test_batched_getrf<DeviceType, ScalarType, LayoutType, AlgoTagType>(1, 16);
+    Test::Getrf::impl_test_batched_getrf<DeviceType, ScalarType, LayoutType, AlgoTagType>(2, 17);
+    Test::Getrf::impl_test_batched_getrf_rect_and_singular<DeviceType, ScalarType, LayoutType, AlgoTagType>();
   }
 #endif
 #if defined(KOKKOSKERNELS_INST_LAYOUTRIGHT)
@@ -409,6 +490,9 @@ int test_batched_getrf() {
       Test::Getrf::impl_test_batched_getrf<DeviceType, ScalarType, LayoutType, AlgoTagType>(1, i);
       Test::Getrf::impl_test_batched_getrf<DeviceType, ScalarType, LayoutType, AlgoTagType>(2, i);
     }
+    Test::Getrf::impl_test_batched_getrf<DeviceType, ScalarType, LayoutType, AlgoTagType>(1, 16);
+    Test::Getrf::impl_test_batched_getrf<DeviceType, ScalarType, LayoutType, AlgoTagType>(2, 17);
+    Test::Getrf::impl_test_batched_getrf_rect_and_singular<DeviceType, ScalarType, LayoutType, AlgoTagType>();
   }
 #endif
 

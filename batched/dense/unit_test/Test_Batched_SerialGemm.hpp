@@ -145,6 +145,11 @@ int test_batched_gemm() {
       Test::Gemm::impl_test_batched_gemm<DeviceType, ValueType, ScalarType, LayoutType, ParamTagType, AlgoTagType>(
           1024, i, i, i, i, i, i);
     }
+    // Exercise contiguous 2D slices (N = 1 => stride(0) == 1) across register tile and remainder sizes
+    for (int sz : {1, 3, 5, 8, 9, 17}) {
+      Test::Gemm::impl_test_batched_gemm<DeviceType, ValueType, ScalarType, LayoutType, ParamTagType, AlgoTagType>(
+          1, sz, sz, sz, sz, sz, sz);
+    }
     for (int i = 0; i < 10; ++i) {
       int dimM = i;
       int dimN = 2 * i;
@@ -180,6 +185,11 @@ int test_batched_gemm() {
     for (int i = 0; i < 10; ++i) {
       Test::Gemm::impl_test_batched_gemm<DeviceType, ValueType, ScalarType, LayoutType, ParamTagType, AlgoTagType>(
           1024, i, i, i, i, i, i);
+    }
+    // Exercise register tile and remainder sizes above 10
+    for (int sz : {11, 17}) {
+      Test::Gemm::impl_test_batched_gemm<DeviceType, ValueType, ScalarType, LayoutType, ParamTagType, AlgoTagType>(
+          4, sz, sz, sz, sz, sz, sz);
     }
     for (int i = 0; i < 10; ++i) {
       int dimM = i;

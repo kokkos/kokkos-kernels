@@ -64,104 +64,156 @@ struct Stack {
 // Host only implementation with recursive algorithm
 template <typename AlgoType>
 struct SerialGetrfInternalHost {
+  template <typename ValueType, typename IntType>
+  KOKKOS_INLINE_FUNCTION static int invoke_raw(const int m, const int n, ValueType *KOKKOS_RESTRICT A, const int as0,
+                                               const int as1, IntType *KOKKOS_RESTRICT ipiv, const int ps0);
+
   template <typename AViewType, typename PivViewType>
   KOKKOS_INLINE_FUNCTION static int invoke(const AViewType &A, const PivViewType &ipiv);
 };
 
 template <>
-template <typename AViewType, typename PivViewType>
-KOKKOS_INLINE_FUNCTION int SerialGetrfInternalHost<Algo::Getrf::Unblocked>::invoke(const AViewType &A,
-                                                                                   const PivViewType &ipiv) {
-  using ScalarType = typename AViewType::non_const_value_type;
-
-  const int m = A.extent(0), n = A.extent(1);
-
+template <typename ValueType, typename IntType>
+KOKKOS_INLINE_FUNCTION int SerialGetrfInternalHost<Algo::Getrf::Unblocked>::invoke_raw(
+    const int m, const int n, ValueType *KOKKOS_RESTRICT A, const int as0, const int as1,
+    IntType *KOKKOS_RESTRICT ipiv, const int ps0) {
   // Quick return if possible
   if (m <= 0 || n <= 0) return 0;
 
-  int info = 0;
+  const ValueType zero(0.0);
+  const ValueType one(1.0);
+  const ValueType minus_one(-1.0);
+  const int k = (m < n ? m : n);
 
-  // Use unblocked code for one row case
-  // Just need to handle ipiv and info
-  if (m == 1) {
-    ipiv(0) = 0;
-    if (A(0, 0) == 0) return 1;
+  // Direct iterative unblocked base case for small panels avoids deep recursion
+  // and submatrix dispatch overhead while preserving exact pivot order and
+  // p = 0..k-1 update sequence.
+  constexpr int kPanelBaseCase = 8;
+  if (k <= kPanelBaseCase) {
+    int info = 0;
+    for (int p = 0; p < k; ++p) {
+      const int i_rel = SerialIamaxInternal::invoke(m - p, A + p * as0 + p * as1, as0);
+      const int piv   = p + i_rel;
+      ipiv[p * ps0]   = static_cast<IntType>(piv);
 
-    return 0;
-  } else if (n == 1) {
-    // Use unblocked code for one column case
-    // Compute machine safe minimum
-    auto col_A = Kokkos::subview(A, Kokkos::ALL, 0);
+      if (A[piv * as0 + p * as1] == zero) {
+        if (info == 0) info = p + 1;
+        continue;
+      }
 
-    int i   = SerialIamax::invoke(col_A);
-    ipiv(0) = i;
+      // Apply row interchange across all n columns of the current panel
+      if (piv != p) {
+        ValueType *KOKKOS_RESTRICT row_p   = A + p * as0;
+        ValueType *KOKKOS_RESTRICT row_piv = A + piv * as0;
+        if (as1 == 1) {
+          for (int j = 0; j < n; ++j) {
+            const ValueType tmp = row_p[j];
+            row_p[j]            = row_piv[j];
+            row_piv[j]          = tmp;
+          }
+        } else {
+          for (int j = 0; j < n; ++j) {
+            const ValueType tmp = row_p[j * as1];
+            row_p[j * as1]      = row_piv[j * as1];
+            row_piv[j * as1]    = tmp;
+          }
+        }
+      }
 
-    if (A(i, 0) == 0) return 1;
+      const int iend = m - p - 1;
+      const int jend = n - p - 1;
+      if (iend > 0) {
+        const ValueType alpha         = one / A[p * as0 + p * as1];
+        ValueType *KOKKOS_RESTRICT a21 = A + (p + 1) * as0 + p * as1;
+        KokkosBlas::Impl::SerialScaleInternal::invoke(iend, alpha, a21, as0);
 
-    // Apply the interchange
-    if (i != 0) {
-      Kokkos::kokkos_swap(A(i, 0), A(0, 0));
+        if (jend > 0) {
+          const ValueType *KOKKOS_RESTRICT a12 = A + p * as0 + (p + 1) * as1;
+          ValueType *KOKKOS_RESTRICT A22       = A + (p + 1) * as0 + (p + 1) * as1;
+          if (as1 == 1) {
+            for (int r = 0; r < iend; ++r) {
+              const ValueType lr               = a21[r * as0];
+              ValueType *KOKKOS_RESTRICT row_r = A22 + r * as0;
+              for (int c = 0; c < jend; ++c) row_r[c] -= lr * a12[c];
+            }
+          } else if (as0 == 1) {
+            for (int c = 0; c < jend; ++c) {
+              const ValueType uc               = a12[c * as1];
+              ValueType *KOKKOS_RESTRICT col_c = A22 + c * as1;
+              for (int r = 0; r < iend; ++r) col_c[r] -= a21[r] * uc;
+            }
+          } else if (as0 < as1) {
+            for (int c = 0; c < jend; ++c) {
+              const ValueType uc               = a12[c * as1];
+              ValueType *KOKKOS_RESTRICT col_c = A22 + c * as1;
+              for (int r = 0; r < iend; ++r) col_c[r * as0] -= a21[r * as0] * uc;
+            }
+          } else {
+            for (int r = 0; r < iend; ++r) {
+              const ValueType lr               = a21[r * as0];
+              ValueType *KOKKOS_RESTRICT row_r = A22 + r * as0;
+              for (int c = 0; c < jend; ++c) row_r[c * as1] -= lr * a12[c * as1];
+            }
+          }
+        }
+      }
     }
-
-    // Compute elements
-    const ScalarType alpha          = 1.0 / A(0, 0);
-    auto sub_col_A                  = Kokkos::subview(A, Kokkos::pair<int, int>(1, m), 0);
-    [[maybe_unused]] auto info_scal = KokkosBlas::SerialScale::invoke(alpha, sub_col_A);
-
-    return 0;
-  } else {
-    // Use recursive code
-    auto n1 = Kokkos::min(m, n) / 2;
-
-    // Factor A0 = [[A00],
-    //              [A10]]
-
-    // split A into two submatrices A = [A0, A1]
-    auto A0    = Kokkos::subview(A, Kokkos::ALL, Kokkos::pair<int, int>(0, n1));
-    auto A1    = Kokkos::subview(A, Kokkos::ALL, Kokkos::pair<int, int>(n1, n));
-    auto ipiv0 = Kokkos::subview(ipiv, Kokkos::pair<int, int>(0, n1));
-    auto iinfo = invoke(A0, ipiv0);
-
-    if (info == 0 && iinfo > 0) info = iinfo;
-
-    // Apply interchanges to A1 = [[A01],
-    //                             [A11]]
-
-    [[maybe_unused]] auto info_laswp = KokkosBatched::SerialLaswp<Direct::Forward>::invoke(ipiv0, A1);
-
-    // split A into four submatrices
-    // A = [[A00, A01],
-    //      [A10, A11]]
-    auto A00 = Kokkos::subview(A, Kokkos::pair<int, int>(0, n1), Kokkos::pair<int, int>(0, n1));
-    auto A01 = Kokkos::subview(A, Kokkos::pair<int, int>(0, n1), Kokkos::pair<int, int>(n1, n));
-    auto A10 = Kokkos::subview(A, Kokkos::pair<int, int>(n1, m), Kokkos::pair<int, int>(0, n1));
-    auto A11 = Kokkos::subview(A, Kokkos::pair<int, int>(n1, m), Kokkos::pair<int, int>(n1, n));
-
-    // Solve A00 * X = A01
-    [[maybe_unused]] auto info_trsm = KokkosBatched::SerialTrsm<Side::Left, Uplo::Lower, Trans::NoTranspose, Diag::Unit,
-                                                                Algo::Trsm::Unblocked>::invoke(1.0, A00, A01);
-
-    // Update A11 = A11 - A10 * A01
-    [[maybe_unused]] auto info_gemm =
-        KokkosBatched::SerialGemm<Trans::NoTranspose, Trans::NoTranspose, Algo::Gemm::Unblocked>::invoke(-1.0, A10, A01,
-                                                                                                         1.0, A11);
-
-    // Factor A11
-    auto ipiv1 = Kokkos::subview(ipiv, Kokkos::pair<int, int>(n1, Kokkos::min(m, n)));
-    iinfo      = invoke(A11, ipiv1);
-
-    if (info == 0 && iinfo > 0) info = iinfo + n1;
-
-    // Apply interchanges to A10
-    info_laswp = KokkosBatched::SerialLaswp<Direct::Forward>::invoke(ipiv1, A10);
-
-    // Pivot indices
-    for (int i = n1; i < Kokkos::min(m, n); i++) {
-      ipiv(i) += n1;
-    }
-
     return info;
   }
+
+  // Recursive binary split directly on raw pointers/strides (no subview refcounting)
+  int info     = 0;
+  const int n1 = k / 2;
+
+  // Factor A0 = [A00; A10] (m x n1)
+  int iinfo = invoke_raw(m, n1, A, as0, as1, ipiv, ps0);
+  if (info == 0 && iinfo > 0) info = iinfo;
+
+  // Apply interchanges to A1 = [A01; A11] (m x (n - n1))
+  const int n2 = n - n1;
+  const int m2 = m - n1;
+  if (n2 > 0) {
+    ValueType *KOKKOS_RESTRICT A01 = A + n1 * as1;
+    SerialLaswpMatrixForwardInternal::invoke(n2, n1, ipiv, ps0, A01, as0, as1);
+
+    // Solve A00 * X = A01
+    SerialTrsmInternalLeftLower<Algo::Trsm::Unblocked>::invoke(true, KokkosBlas::Impl::OpID(), n1, n2, one, A, as0,
+                                                               as1, A01, as0, as1);
+
+    // Update A11 = A11 - A10 * A01
+    if (m2 > 0) {
+      SerialGemmInternal<Algo::Gemm::Unblocked>::invoke(KokkosBlas::Impl::OpID(), KokkosBlas::Impl::OpID(), m2, n2, n1,
+                                                        minus_one, A + n1 * as0, as0, as1, A01, as0, as1, one,
+                                                        A + n1 * as0 + n1 * as1, as0, as1);
+    }
+  }
+
+  // Factor A11 (m2 x n2)
+  if (m2 > 0 && n2 > 0) {
+    IntType *KOKKOS_RESTRICT ipiv1 = ipiv + n1 * ps0;
+    iinfo                          = invoke_raw(m2, n2, A + n1 * as0 + n1 * as1, as0, as1, ipiv1, ps0);
+    if (info == 0 && iinfo > 0) info = iinfo + n1;
+
+    // Apply interchanges to A10 (m2 x n1)
+    const int k2 = k - n1;
+    SerialLaswpMatrixForwardInternal::invoke(n1, k2, ipiv1, ps0, A + n1 * as0, as0, as1);
+
+    // Shift pivot indices
+    for (int i = 0; i < k2; ++i) ipiv1[i * ps0] += static_cast<IntType>(n1);
+  }
+
+  return info;
+}
+
+template <>
+template <typename AViewType, typename PivViewType>
+KOKKOS_INLINE_FUNCTION int SerialGetrfInternalHost<Algo::Getrf::Unblocked>::invoke(const AViewType &A,
+                                                                                   const PivViewType &ipiv) {
+  const int m = static_cast<int>(A.extent(0));
+  const int n = static_cast<int>(A.extent(1));
+  if (m <= 0 || n <= 0) return 0;
+  return invoke_raw(m, n, A.data(), static_cast<int>(A.stride(0)), static_cast<int>(A.stride(1)), ipiv.data(),
+                    static_cast<int>(ipiv.stride(0)));
 }
 
 // Device only implementation with recursive algorithm
