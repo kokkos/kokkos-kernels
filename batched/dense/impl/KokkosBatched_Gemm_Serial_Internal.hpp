@@ -47,15 +47,174 @@ KOKKOS_INLINE_FUNCTION int SerialGemmInternal<Algo::Gemm::Unblocked>::invoke(
     KokkosBlas::Impl::SerialScaleInternal::invoke(m, n, beta, C, cs0, cs1);
 
   if (alpha != zero) {
-    ValueType *KOKKOS_RESTRICT pC = C;
-    for (int p = 0; p < k; ++p) {
-      const ValueType *KOKKOS_RESTRICT pA = A + p * as1, *KOKKOS_RESTRICT pB = B + p * bs0;
-      for (int i = 0; i < m; ++i) {
-        const ValueType tA(alpha * opA(pA[i * as0]));
-#if defined(KOKKOS_ENABLE_PRAGMA_UNROLL)
-#pragma unroll
+    if (m <= 0 || n <= 0 || k <= 0) return 0;
+
+    if (cs1 == 1 && bs1 == 1) {
+      // Row-major contiguous inner dimension (e.g., host default LayoutRight).
+      // Keeps C tiles in registers across p = 0..k-1 while preserving exact p accumulation order.
+      if constexpr (!is_vector<ValueType>::value) {
+#if defined(__AVX512F__)
+        constexpr int kRowTile = (sizeof(ValueType) <= 8) ? 4 : 2;
+        constexpr int kColTile = (sizeof(ValueType) <= 8) ? 8 : 4;
+#elif defined(__AVX2__)
+        constexpr int kRowTile = 2;
+        constexpr int kColTile = (sizeof(ValueType) <= 8) ? 8 : 4;
+#else
+        constexpr int kRowTile = 2;
+        constexpr int kColTile = 4;
 #endif
-        for (int j = 0; j < n; ++j) pC[i * cs0 + j * cs1] += tA * opB(pB[j * bs1]);
+        int i = 0;
+        if (n >= kColTile) {
+          for (; i + kRowTile <= m; i += kRowTile) {
+            ValueType *KOKKOS_RESTRICT ci[kRowTile];
+            const ValueType *KOKKOS_RESTRICT ai[kRowTile];
+            for (int r = 0; r < kRowTile; ++r) {
+              ci[r] = C + (i + r) * cs0;
+              ai[r] = A + (i + r) * as0;
+            }
+            int j = 0;
+            for (; j + kColTile <= n; j += kColTile) {
+              ValueType acc[kRowTile][kColTile];
+              for (int r = 0; r < kRowTile; ++r)
+                for (int jj = 0; jj < kColTile; ++jj) acc[r][jj] = ci[r][j + jj];
+              for (int p = 0; p < k; ++p) {
+                ValueType tA[kRowTile];
+                for (int r = 0; r < kRowTile; ++r) tA[r] = ValueType(alpha * opA(ai[r][p * as1]));
+                const ValueType *KOKKOS_RESTRICT pB = B + p * bs0 + j;
+                for (int jj = 0; jj < kColTile; ++jj) {
+                  const ValueType bv = opB(pB[jj]);
+                  for (int r = 0; r < kRowTile; ++r) acc[r][jj] += tA[r] * bv;
+                }
+              }
+              for (int r = 0; r < kRowTile; ++r)
+                for (int jj = 0; jj < kColTile; ++jj) ci[r][j + jj] = acc[r][jj];
+            }
+            if (j < n) {
+              for (int p = 0; p < k; ++p) {
+                ValueType tA[kRowTile];
+                for (int r = 0; r < kRowTile; ++r) tA[r] = ValueType(alpha * opA(ai[r][p * as1]));
+                const ValueType *KOKKOS_RESTRICT pB = B + p * bs0;
+                for (int jj = j; jj < n; ++jj) {
+                  const ValueType bv = opB(pB[jj]);
+                  for (int r = 0; r < kRowTile; ++r) ci[r][jj] += tA[r] * bv;
+                }
+              }
+            }
+          }
+        }
+        for (; i < m; ++i) {
+          ValueType *KOKKOS_RESTRICT ci       = C + i * cs0;
+          const ValueType *KOKKOS_RESTRICT ai = A + i * as0;
+          for (int p = 0; p < k; ++p) {
+            const ValueType tA(alpha * opA(ai[p * as1]));
+            const ValueType *KOKKOS_RESTRICT pB = B + p * bs0;
+            for (int j = 0; j < n; ++j) ci[j] += tA * opB(pB[j]);
+          }
+        }
+      } else {
+        for (int i = 0; i < m; ++i) {
+          ValueType *KOKKOS_RESTRICT ci       = C + i * cs0;
+          const ValueType *KOKKOS_RESTRICT ai = A + i * as0;
+          for (int p = 0; p < k; ++p) {
+            const ValueType tA(alpha * opA(ai[p * as1]));
+            const ValueType *KOKKOS_RESTRICT pB = B + p * bs0;
+            for (int j = 0; j < n; ++j) ci[j] += tA * opB(pB[j]);
+          }
+        }
+      }
+    } else if (cs0 == 1 && as0 == 1) {
+      // Column-major contiguous inner dimension (e.g., LayoutLeft).
+      if constexpr (!is_vector<ValueType>::value) {
+#if defined(__AVX512F__)
+        constexpr int kColTile = (sizeof(ValueType) <= 8) ? 4 : 2;
+        constexpr int kRowTile = (sizeof(ValueType) <= 8) ? 8 : 4;
+#elif defined(__AVX2__)
+        constexpr int kColTile = 2;
+        constexpr int kRowTile = (sizeof(ValueType) <= 8) ? 8 : 4;
+#else
+        constexpr int kColTile = 2;
+        constexpr int kRowTile = 4;
+#endif
+        int j = 0;
+        if (m >= kRowTile) {
+          for (; j + kColTile <= n; j += kColTile) {
+            ValueType *KOKKOS_RESTRICT cj[kColTile];
+            const ValueType *KOKKOS_RESTRICT bj[kColTile];
+            for (int c = 0; c < kColTile; ++c) {
+              cj[c] = C + (j + c) * cs1;
+              bj[c] = B + (j + c) * bs1;
+            }
+            int i = 0;
+            for (; i + kRowTile <= m; i += kRowTile) {
+              ValueType acc[kColTile][kRowTile];
+              for (int c = 0; c < kColTile; ++c)
+                for (int ii = 0; ii < kRowTile; ++ii) acc[c][ii] = cj[c][i + ii];
+              for (int p = 0; p < k; ++p) {
+                ValueType bv[kColTile];
+                for (int c = 0; c < kColTile; ++c) bv[c] = opB(bj[c][p * bs0]);
+                const ValueType *KOKKOS_RESTRICT pA = A + p * as1 + i;
+                for (int ii = 0; ii < kRowTile; ++ii) {
+                  const ValueType tA(alpha * opA(pA[ii]));
+                  for (int c = 0; c < kColTile; ++c) acc[c][ii] += tA * bv[c];
+                }
+              }
+              for (int c = 0; c < kColTile; ++c)
+                for (int ii = 0; ii < kRowTile; ++ii) cj[c][i + ii] = acc[c][ii];
+            }
+            if (i < m) {
+              for (int p = 0; p < k; ++p) {
+                ValueType bv[kColTile];
+                for (int c = 0; c < kColTile; ++c) bv[c] = opB(bj[c][p * bs0]);
+                const ValueType *KOKKOS_RESTRICT pA = A + p * as1;
+                for (int ii = i; ii < m; ++ii) {
+                  const ValueType tA(alpha * opA(pA[ii]));
+                  for (int c = 0; c < kColTile; ++c) cj[c][ii] += tA * bv[c];
+                }
+              }
+            }
+          }
+        }
+        for (; j < n; ++j) {
+          ValueType *KOKKOS_RESTRICT cj       = C + j * cs1;
+          const ValueType *KOKKOS_RESTRICT bj = B + j * bs1;
+          for (int p = 0; p < k; ++p) {
+            const ValueType *KOKKOS_RESTRICT pA = A + p * as1;
+            const ValueType bv                  = opB(bj[p * bs0]);
+            for (int i = 0; i < m; ++i) cj[i] += ValueType(alpha * opA(pA[i])) * bv;
+          }
+        }
+      } else {
+        for (int j = 0; j < n; ++j) {
+          ValueType *KOKKOS_RESTRICT cj       = C + j * cs1;
+          const ValueType *KOKKOS_RESTRICT bj = B + j * bs1;
+          for (int p = 0; p < k; ++p) {
+            const ValueType *KOKKOS_RESTRICT pA = A + p * as1;
+            const ValueType bv                  = opB(bj[p * bs0]);
+            for (int i = 0; i < m; ++i) cj[i] += ValueType(alpha * opA(pA[i])) * bv;
+          }
+        }
+      }
+    } else if (cs0 < cs1) {
+      // Strided column-major-like fallback
+      for (int j = 0; j < n; ++j) {
+        ValueType *KOKKOS_RESTRICT cj       = C + j * cs1;
+        const ValueType *KOKKOS_RESTRICT bj = B + j * bs1;
+        for (int p = 0; p < k; ++p) {
+          const ValueType *KOKKOS_RESTRICT pA = A + p * as1;
+          const ValueType bv                  = opB(bj[p * bs0]);
+          for (int i = 0; i < m; ++i) cj[i * cs0] += ValueType(alpha * opA(pA[i * as0])) * bv;
+        }
+      }
+    } else {
+      // Strided row-major-like fallback
+      for (int i = 0; i < m; ++i) {
+        ValueType *KOKKOS_RESTRICT ci       = C + i * cs0;
+        const ValueType *KOKKOS_RESTRICT ai = A + i * as0;
+        for (int p = 0; p < k; ++p) {
+          const ValueType tA(alpha * opA(ai[p * as1]));
+          const ValueType *KOKKOS_RESTRICT pB = B + p * bs0;
+          for (int j = 0; j < n; ++j) ci[j * cs1] += tA * opB(pB[j * bs1]);
+        }
       }
     }
   }
